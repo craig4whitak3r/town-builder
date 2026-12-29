@@ -1,0 +1,8 @@
+/* Stage 1: map only. The full UI styling stays dormant in css/style.css
+   until a later stage brings the interface back. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#79c94f;
+  overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#map{position:fixed;inset:0;width:100%;height:100%;display:block;
+  touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
