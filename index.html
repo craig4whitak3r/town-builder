@@ -5,49 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#79c94f">
 <title>Sunnyvale Town Builder</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/map.css">
 </head>
 <body>
-<canvas id="game"></canvas>
-<div id="err" hidden></div>
-
-<header id="hud">
-  <div class="pill lvl"><span id="lvlBadge">1</span><div class="xpbar"><i id="xpFill"></i></div></div>
-  <div class="pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffcf3f" stroke="#d9930d" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#d9930d" stroke-width="2"/></svg><b id="coins">0</b></div>
-  <div class="pill"><svg viewBox="0 0 24 24"><path d="M7 3h10l4 6-9 12L3 9z" fill="#54d8f0" stroke="#1d8fb0" stroke-width="2" stroke-linejoin="round"/><path d="M3 9h18M12 21L8 9l4-6 4 6z" fill="none" stroke="#bff3ff" stroke-width="1.6"/></svg><b id="gems">0</b></div>
-  <div class="pill hideS"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4" fill="#ffb37a"/><path d="M2.5 20c.8-3.6 3.4-5.4 6.5-5.4S14.7 16.4 15.5 20z" fill="#4a90d9"/><circle cx="17" cy="9" r="2.8" fill="#ffd0a0"/><path d="M15.5 20c.4-3 2-4.6 4.2-4.8 1.5.5 2.4 2 2.8 4.8z" fill="#e86a92"/></svg><b id="pop">0</b></div>
-  <div class="pill hideS"><svg viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11z" fill="#d94f3d" stroke="#8f2b1f" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 21v-7h6v7M9 14l6 7M15 14l-6 7" fill="none" stroke="#fff" stroke-width="1.8"/></svg><b id="barnCap">0/50</b></div>
-</header>
-
-<div id="toast" hidden></div>
-<div id="placeBar" hidden>
-  <button id="placeCancel" class="roundBtn danger" aria-label="Cancel">✕</button>
-  <span id="placeInfo"></span>
-  <button id="placeOk" class="roundBtn ok" aria-label="Confirm">✓</button>
-</div>
-
-<section id="sheet" hidden>
-  <div id="sheetHead"><h2 id="sheetTitle"></h2><button id="sheetClose" aria-label="Close">✕</button></div>
-  <div id="sheetBody"></div>
-</section>
-
-<nav id="nav">
-  <button data-act="build"><svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12h-6v-6H10v6z" fill="#fff" stroke="#7a4a21" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.5 10L12 3l9.5 7" fill="none" stroke="#d94f3d" stroke-width="3" stroke-linecap="round"/></svg><span>Build</span></button>
-  <button data-act="orders"><svg viewBox="0 0 24 24"><path d="M3 17l1.5-6h13L21 17z" fill="#e86a92" stroke="#9c3a5c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 11V4m0 0h6l-2 2.5L18 9h-6" fill="none" stroke="#7a4a21" stroke-width="2" stroke-linejoin="round"/><path d="M2 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" fill="none" stroke="#39b6d9" stroke-width="2.4" stroke-linecap="round"/></svg><span>Orders</span><i class="dot" id="orderDot" hidden></i></button>
-  <button data-act="barn"><svg viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11z" fill="#fff" stroke="#8f2b1f" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 10.5L12 3l9 7.5" fill="none" stroke="#d94f3d" stroke-width="3" stroke-linecap="round"/><path d="M9.5 21v-6h5v6" fill="#a8d8f0" stroke="#7a4a21" stroke-width="1.5"/></svg><span>Barn</span></button>
-  <button data-act="goals"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#d94f3d" stroke-width="2.4"/><circle cx="12" cy="12" r="5" fill="#ffd9d2" stroke="#d94f3d" stroke-width="2"/><circle cx="12" cy="12" r="1.8" fill="#d94f3d"/></svg><span>Goals</span><i class="dot" id="goalDot" hidden></i></button>
-  <button data-act="town"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="#fff" stroke="#7a4a21" stroke-width="1.8"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19" stroke="#f5a623" stroke-width="2.6" stroke-linecap="round"/></svg><span>Town</span></button>
-</nav>
-
-<script>
-window.addEventListener('error',function(e){var d=document.getElementById('err');d.hidden=false;d.textContent='Something hiccuped — reload to keep playing.';});
-</script>
-<script src="js/data.js"></script>
+<!-- Stage 1: the map only — no menu bar, HUD or buttons.
+     The rest of the game stays in the repo dormant (js/data.js,
+     js/assets.js, js/art.js, js/game.js, js/sprite-data-market.js,
+     css/style.css) and is re-added stage by stage with Craig. -->
+<canvas id="map"></canvas>
 <script src="js/ground-data-1.js"></script>
 <script src="js/ground-data-2.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/sprite-data-market.js"></script>
-<script src="js/art.js"></script>
-<script src="js/game.js"></script>
+<script src="js/map.js"></script>
 </body>
 </html>
