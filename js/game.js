@@ -10,29 +10,68 @@ const now=()=>Date.now();
 const fmtSecs=s=>s>=60?Math.floor(s/60)+'m '+String(Math.ceil(s%60)).padStart(2,'0')+'s':Math.ceil(s)+'s';
 
 function seedTown(){
+  /* Spaced out on the open grass in the middle of Craig's painting,
+     clear of the river trees (top-left) and the lone cluster (top-right). */
   const E=(type,x,y,extra)=>Object.assign({id:uid++,type,x,y},extra||{});
   return [
-    E('townhall',900,600),E('market',1240,620),E('cottage',620,580),E('family',620,950),
-    E('cottage',1240,950),E('bakery',1480,620),
-    E('field',320,920),E('field',460,920),E('field',320,1035),E('field',460,1035),
-    E('field',320,1150),E('field',460,1150),
-    E('coop',800,1000),E('cowshed',1080,1010),
-    E('fountain',900,920),E('oak',760,430),E('oak',1060,430),E('pine',1450,430),
-    E('flowers',760,700),E('flowers',1040,700),E('lamp',840,840),E('lamp',960,840),
-    E('bench',820,990),E('bench',985,990),E('oak',300,640),E('pine',1500,1050),
+    E('townhall',1040,380),E('market',1360,400),E('cottage',700,400),E('family',700,660),
+    E('cottage',1360,660),E('bakery',1360,880),
+    E('field',400,640),E('field',400,760),E('field',400,880),
+    E('field',530,640),E('field',530,760),E('field',530,880),
+    E('coop',820,880),E('cowshed',1080,880),
+    E('fountain',1020,640),E('oak',460,400),E('oak',1540,820),E('pine',1520,380),
+    E('flowers',860,540),E('flowers',1180,540),E('lamp',920,730),E('lamp',1120,730),
+    E('bench',940,810),E('bench',1100,810),E('oak',320,780),E('pine',1540,560),
   ];
 }
 function freshState(){
   uid=1;
-  return {v:1,coins:700,gems:12,xp:0,lvl:1,barnCap:50,
+  return {v:1,map:2,coins:700,gems:12,xp:0,lvl:1,barnCap:50,
     inv:{wheat:8,corn:6,egg:2},entities:seedTown(),zones:['home'],
     orders:[],goalsClaimed:[],stats:{harvests:0,collects:0,orders:0,builds:0},
-    cam:{x:900,y:760,z:.68},savedAt:now()};
+    cam:{x:1010,y:580,z:.72},savedAt:now()};
+}
+/* Saves from the old 2600x1800 procedural map: squash y onto the painted
+   2600x1300 map, then nudge anything that landed in the river, sea, snow,
+   trees, unowned land or on top of a neighbour to the nearest clear grass.
+   Coins, inventory, timers, orders and bought land all carry over. */
+function migrateToPaintedMap(){
+  if(S.map===2)return;
+  S.zones=(Array.isArray(S.zones)?S.zones:['home']).filter(id=>ZONES.some(z=>z.id===id));
+  if(!S.zones.includes('home'))S.zones.push('home');
+  const owned=ZONES.filter(z=>S.zones.includes(z.id));
+  const placed=[];
+  const clear=(type,x,y)=>{
+    if(placementBlock(type,x,y))return false;
+    const d=CATALOG[type];
+    if(!footprintPoints(d,x,y).every(([px,py])=>owned.some(z=>pointInPoly(z.poly,px,py))))
+      return false;
+    return !placed.some(e=>{const o=CATALOG[e.type];
+      return Math.abs(e.x-x)<(o.w+d.w)/2-14&&Math.abs(e.y-y)<(o.h+d.h)/2-10;});
+  };
+  for(const e of S.entities){
+    if(!CATALOG[e.type])continue;
+    e.y=Math.round(e.y*WORLD.h/1800);
+    if(!clear(e.type,e.x,e.y)){
+      let best=null,bestD=1e18;
+      for(let x=240;x<=2480;x+=20)for(let y=100;y<=1220;y+=20){
+        const dist=(x-e.x)**2+(y-e.y)**2;
+        if(dist<bestD&&clear(e.type,x,y)){best=[x,y];bestD=dist;}
+      }
+      if(best)[e.x,e.y]=best;
+    }
+    placed.push(e);
+  }
+  S.entities=S.entities.filter(e=>CATALOG[e.type]);
+  if(S.cam)S.cam.y=Math.round(S.cam.y*WORLD.h/1800);
+  else S.cam={x:1010,y:580,z:.72};
+  S.map=2;
 }
 let S;
 try{const raw=localStorage.getItem(SAVE_KEY);S=raw?JSON.parse(raw):freshState();
   if(!S||S.v!==1||!Array.isArray(S.entities))S=freshState();
 }catch(e){S=freshState();}
+migrateToPaintedMap();
 uid=S.entities.reduce((m,e)=>Math.max(m,e.id),0)+1;
 if(!S.orders||!S.orders.length)S.orders=[makeOrder(),makeOrder(),makeOrder()];
 
@@ -138,12 +177,14 @@ function tapReady(e){
 }
 
 /* ---------------- placement ---------------- */
-function zoneAt(x,y){return ZONES.find(z=>x>=z.x&&x<=z.x+z.w&&y>=z.y&&y<=z.y+z.h);}
+function zoneAt(x,y){return zoneAtPoint(x,y);}
 function canPlace(type,x,y,ignoreId){
-  const d=CATALOG[type],z=zoneAt(x,y);
-  if(!z||!S.zones.includes(z.id))return 'Buy that land first';
-  if(x-d.w/2<z.x||x+d.w/2>z.x+z.w||y-d.h/2<z.y||y+d.h/2>z.y+z.h)return 'Outside your land';
-  if(ART.inWater(x,y))return 'Too wet there';
+  const d=CATALOG[type];
+  const why=placementBlock(type,x,y);   /* river, beach, snow, trees */
+  if(why)return why;
+  const owned=ZONES.filter(z=>S.zones.includes(z.id));
+  if(!footprintPoints(d,x,y).every(([px,py])=>owned.some(z=>pointInPoly(z.poly,px,py))))
+    return zoneAt(x,y)?'Buy that land first':'Outside your land';
   for(const e of S.entities){if(e.id===ignoreId)continue;const o=CATALOG[e.type];
     if(Math.abs(e.x-x)<(o.w+d.w)/2-14&&Math.abs(e.y-y)<(o.h+d.h)/2-10)
       return 'No room there';}
@@ -187,7 +228,7 @@ let terrain=null;
 function buildTerrain(){
   terrain=document.createElement('canvas');terrain.width=WORLD.w;terrain.height=WORLD.h;
   const c=terrain.getContext('2d'),img=ART.terrainImage();
-  if(img)c.drawImage(img,0,0,WORLD.w,WORLD.h);   /* Craig's ground.png, if supplied */
+  if(img)c.drawImage(img,0,0,WORLD.w,WORLD.h);   /* Craig's painted map */
   else ART.drawTerrain(c,WORLD.w,WORLD.h);
 }
 ART.setOnSpriteLoad(group=>{if(group==='terrain')buildTerrain();});
@@ -200,13 +241,13 @@ function resize(){
 window.addEventListener('resize',resize);resize();buildTerrain();
 const toWorld=(sx,sy)=>({x:S.cam.x+(sx-VW/2)/S.cam.z,y:S.cam.y+(sy-VH/2)/S.cam.z});
 function clampCam(){
-  S.cam.z=Math.max(.42,Math.min(1.6,S.cam.z));
-  S.cam.x=Math.max(-100,Math.min(WORLD.w+100,S.cam.x));
-  S.cam.y=Math.max(-60,Math.min(WORLD.h+60,S.cam.y));
+  S.cam.z=Math.max(.38,Math.min(1.6,S.cam.z));
+  S.cam.x=Math.max(0,Math.min(WORLD.w,S.cam.x));
+  S.cam.y=Math.max(0,Math.min(WORLD.h,S.cam.y));
 }
 function drawSign(c,x,y,lines){
   c.save();c.translate(x,y);
-  ctx.fillStyle='rgba(46,90,30,.3)';ctx.beginPath();ctx.ellipse(4,34,42,10,0,0,7);ctx.fill();
+  c.fillStyle='rgba(46,90,30,.3)';c.beginPath();c.ellipse(4,34,42,10,0,0,7);c.fill();
   c.fillStyle='#8a5a33';c.fillRect(-5,-6,10,42);
   c.beginPath();c.roundRect(-64,-58,128,56,12);c.fillStyle='#fff6df';c.fill();
   c.strokeStyle='#a9743f';c.lineWidth=4;c.stroke();
@@ -218,15 +259,21 @@ function render(){
   const t=Date.now(); /* epoch ms: crop growth compares against endAt */
   clampCam();
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.fillStyle='#57b23c';ctx.fillRect(0,0,VW,VH);
+  /* beyond the painting: grass green up top, sea blue below */
+  const bg=ctx.createLinearGradient(0,0,0,VH);
+  bg.addColorStop(0,'#7cc94a');bg.addColorStop(.72,'#6fbf3f');bg.addColorStop(1,'#1a7fc4');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,VW,VH);
   ctx.translate(VW/2,VH/2);ctx.scale(S.cam.z,S.cam.z);ctx.translate(-S.cam.x,-S.cam.y);
   ctx.drawImage(terrain,0,0);
   /* locked land */
   for(const z of ZONES){if(S.zones.includes(z.id))continue;
-    ctx.fillStyle='rgba(38,84,44,.42)';ctx.fillRect(z.x,z.y,z.w,z.h);
+    ctx.beginPath();ctx.moveTo(z.poly[0][0],z.poly[0][1]);
+    for(let i=1;i<z.poly.length;i++)ctx.lineTo(z.poly[i][0],z.poly[i][1]);
+    ctx.closePath();
+    ctx.fillStyle='rgba(38,84,44,.34)';ctx.fill();
     ctx.strokeStyle='rgba(255,246,223,.85)';ctx.lineWidth=4;ctx.setLineDash([18,14]);
-    ctx.strokeRect(z.x+4,z.y+4,z.w-8,z.h-8);ctx.setLineDash([]);
-    drawSign(ctx,z.x+z.w/2,z.y+z.h/2,[z.name,z.cost+' coins']);
+    ctx.stroke();ctx.setLineDash([]);
+    drawSign(ctx,z.label[0],z.label[1],[z.name,z.cost+' coins']);
   }
   const sorted=[...S.entities].sort((a,b)=>(a.y+CATALOG[a.type].h/2)-(b.y+CATALOG[b.type].h/2));
   for(const e of sorted){
