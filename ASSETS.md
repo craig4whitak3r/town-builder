@@ -83,12 +83,13 @@ Used in the barn, orders, recipes and the ready-bubbles over buildings.
 
 ## Terrain — your painted map is built in
 
-The map painting (river and waterfall top-left, open grass in the middle,
-beach and sea bottom-right, snowy corner bottom-left) is embedded in the
-game as `js/ground-data-1.js` + `js/ground-data-2.js` (base64 WebP, split
-so each file uploads as text). You don't need to do anything — it just
-loads. Building placement follows the painting: no building on the river,
-beach, sea, snow or the dense tree clusters; the open grass is yours.
+The cleaner map painting (river and waterfall top-left, wide open grass
+through the middle and right, beach and sea bottom-right, snowy corner
+bottom-left, and just a few rock groups around the edges) is embedded in
+the game as `js/ground-data-1.js` + `js/ground-data-2.js` (base64 WebP,
+split so each file uploads as text). You don't need to do anything — it
+just loads. Building placement follows the painting: no building on the
+river, beach, sea, snow or the rock groups; the open grass is yours.
 
 | File | What | Canvas size |
 |---|---|---|
