@@ -70,16 +70,24 @@ Used in the barn, orders, recipes and the ready-bubbles over buildings.
 | `sweater.png` | Sweater | 128×128 |
 | `cake.png` | Cake | 128×128 |
 
-## Terrain (optional) — `assets/terrain/`
+## Terrain — your painted map is built in
+
+The map painting (river and waterfall top-left, open grass in the middle,
+beach and sea bottom-right, snowy corner bottom-left) is embedded in the
+game as `js/ground-data-1.js` + `js/ground-data-2.js` (base64 WebP, split
+so each file uploads as text). You don't need to do anything — it just
+loads. Building placement follows the painting: no building on the river,
+beach, sea, snow or the dense tree clusters; the open grass is yours.
 
 | File | What | Canvas size |
 |---|---|---|
-| `ground.png` | The whole painted map (grass, roads, river, pond) | 2600×1800 |
+| `assets/terrain/ground.png` | Optional replacement for the whole painted map | 2600×1300 |
 
-Only supply this if you want to repaint the entire ground; buildings,
-locked-land shading and signs are still drawn on top. Keep the river on the
-right and the pond top-left roughly where they are, or placement rules
-(no building in water) won't match the picture.
+Only supply `ground.png` if you want to repaint the entire ground; it
+overrides the embedded painting, and buildings, locked-land shading and
+signs are still drawn on top. Keep the river top-left, beach/sea
+bottom-right and snow bottom-left roughly where they are, or the placement
+rules won't match the picture.
 
 ## The manifest
 
