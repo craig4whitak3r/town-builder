@@ -1,20 +1,15 @@
 'use strict';
-/* Stages 1-2: the map + money pill.
-   Craig's cleaner painting sits in the middle of a bigger world
-   (js/ground-data-1..5.js): matching meadows, forest edges, coast and
-   sea, river and snow painted around it, so there is more land to
-   explore and room to grow. Drag pan, pinch/scroll zoom, double-tap.
-   Nothing else is loaded: no menu, no buildings. The rest of the game
-   (js/data.js, js/assets.js, js/art.js, js/game.js,
-   js/sprite-data-market.js, css/style.css) stays in the repo dormant,
-   to be re-added stage by stage.
+/* Stage 1: the map only.
+   Craig's cleaner painted map (js/ground-data-1.js + js/ground-data-2.js) filling
+   the screen, with drag pan and pinch/scroll zoom. Nothing else is loaded:
+   no HUD, no menu, no buildings. The rest of the game (js/data.js,
+   js/assets.js, js/art.js, js/game.js, js/sprite-data-market.js,
+   css/style.css) stays in the repo dormant, to be re-added stage by stage.
 
-   World units match the dormant game data: the world is 4200x2200 and
-   Craig's painting (2600x1300) sits at 800,450 in the middle, so the
-   original zones/blocked polygons keep their shape, offset by that. */
+   World units match the dormant game data (2600x1300, the painting's 2:1
+   aspect) so later stages line up with this camera unchanged. */
 (function () {
-  var WORLD = { w: 4200, h: 2200 };
-  var PAINTING = { x: 800, y: 450, w: 2600, h: 1300 };
+  var WORLD = { w: 2600, h: 1300 };
   var canvas = document.getElementById('map');
   var ctx = canvas.getContext('2d');
 
@@ -22,18 +17,16 @@
   /* Camera: centre of the view in world units + zoom (screen px per unit).
      Opens on the home meadow — river top-left, snow bottom-left, open
      grass in the middle — rather than the painting's empty centre. */
-  var cam = { x: PAINTING.x + 800, y: PAINTING.y + PAINTING.h / 2, z: 1 };
+  var cam = { x: 800, y: WORLD.h / 2, z: 1 };
   var img = null;              /* the painting, once decoded */
   var vel = { x: 0, y: 0 };    /* pan momentum, world units per ms */
   var anim = null;             /* double-tap zoom animation */
   var rafId = 0, lastT = 0;
 
-  /* Zoomed right out, the WHOLE extended map fits on screen (letterboxed
-     on a sea gradient, centred). The opening view is the old cover zoom
-     of Craig's painting. Zooming in goes to ~5x that cover zoom. */
-  function minZoom() { return Math.min(VW / WORLD.w, VH / WORLD.h); }
-  function coverZoom() { return Math.max(VW / PAINTING.w, VH / PAINTING.h); }
-  function maxZoom() { return Math.max(coverZoom() * 5, 1.6); }
+  /* Zoomed right out, the map still exactly fills the screen (cover), so
+     there is never empty space around it and it can't be lost. */
+  function minZoom() { return Math.max(VW / WORLD.w, VH / WORLD.h); }
+  function maxZoom() { return Math.max(minZoom() * 3.5, 1.6); }
 
   function clampCam() {
     cam.z = Math.max(minZoom(), Math.min(maxZoom(), cam.z));
@@ -46,28 +39,23 @@
 
   function draw() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    /* Sea-gradient backdrop: the letterbox when zoomed right out, and
-       the wash while the painting decodes. Never black bars. */
-    var g = ctx.createLinearGradient(0, 0, 0, VH);
-    g.addColorStop(0, '#8fd0ee'); g.addColorStop(0.45, '#3aa3dc');
-    g.addColorStop(1, '#0f6db4');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-    if (!img) return;
-    /* Draw the visible slice of the world; when the map is smaller than
-       the screen it sits centred on the sea gradient. */
-    var vx0 = cam.x - VW / (2 * cam.z), vy0 = cam.y - VH / (2 * cam.z);
-    var ix0 = Math.max(0, vx0), iy0 = Math.max(0, vy0);
-    var ix1 = Math.min(WORLD.w, vx0 + VW / cam.z);
-    var iy1 = Math.min(WORLD.h, vy0 + VH / cam.z);
-    if (ix1 <= ix0 || iy1 <= iy0) return;
+    if (!img) {
+      /* While the painting decodes: plain grass-to-sea wash, no text. */
+      var g = ctx.createLinearGradient(0, 0, 0, VH);
+      g.addColorStop(0, '#7cc94a'); g.addColorStop(0.72, '#6fbf3f');
+      g.addColorStop(1, '#1a7fc4');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+      return;
+    }
+    /* Draw only the visible slice of the painting. */
+    var hw = VW / (2 * cam.z), hh = VH / (2 * cam.z);
+    var sx = (cam.x - hw) / WORLD.w * img.naturalWidth;
+    var sy = (cam.y - hh) / WORLD.h * img.naturalHeight;
+    var sw = VW / cam.z / WORLD.w * img.naturalWidth;
+    var sh = VH / cam.z / WORLD.h * img.naturalHeight;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img,
-      ix0 / WORLD.w * img.naturalWidth, iy0 / WORLD.h * img.naturalHeight,
-      (ix1 - ix0) / WORLD.w * img.naturalWidth,
-      (iy1 - iy0) / WORLD.h * img.naturalHeight,
-      (ix0 - vx0) * cam.z, (iy0 - vy0) * cam.z,
-      (ix1 - ix0) * cam.z, (iy1 - iy0) * cam.z);
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, VW, VH);
   }
 
   function frame(t) {
@@ -94,10 +82,8 @@
   function kick() { if (!rafId) { lastT = 0; rafId = requestAnimationFrame(frame); } }
 
   function resize() {
-    var wasFit = VW && Math.abs(cam.z - minZoom()) < 0.0001;
     DPR = Math.min(2, window.devicePixelRatio || 1);
     VW = window.innerWidth; VH = window.innerHeight;
-    if (wasFit) cam.z = minZoom();
     canvas.width = Math.round(VW * DPR);
     canvas.height = Math.round(VH * DPR);
     clampCam(); draw();
@@ -183,8 +169,8 @@
       if (now - lastTap.t < 320 &&
           Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) < 48) {
         lastTap.t = 0;
-        var target = cam.z > coverZoom() * 1.35 ? minZoom()
-          : Math.min(maxZoom(), coverZoom() * 2.2);
+        var target = cam.z > minZoom() * 1.15 ? minZoom()
+          : Math.min(maxZoom(), minZoom() * 2.2);
         var wx = cam.x + (ev.clientX - VW / 2) / cam.z;
         var wy = cam.y + (ev.clientY - VH / 2) / cam.z;
         anim = { t0: performance.now(), ms: 320,
@@ -212,7 +198,7 @@
 
   /* ---- load Craig's painting from the embedded data ---- */
   resize();   /* wash + bounds straight away, before the image decodes */
-  cam.z = coverZoom(); clampCam(); draw();
+  cam.z = minZoom(); clampCam(); draw();
   var parts = window.GROUND_DATA_PARTS;
   if (parts && parts.length) {
     var image = new Image();
@@ -223,9 +209,8 @@
 
   /* Small handle for tests and later stages. */
   window.TownMap = {
-    world: WORLD, painting: PAINTING, camera: cam,
-    minZoom: minZoom, coverZoom: coverZoom, maxZoom: maxZoom,
-    clampCam: clampCam,
+    world: WORLD, camera: cam,
+    minZoom: minZoom, maxZoom: maxZoom, clampCam: clampCam,
     zoomAt: zoomAt, draw: draw,
     ready: function () { return !!img; }
   };
