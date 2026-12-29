@@ -1,6 +1,6 @@
 'use strict';
 /* Stage 1: the map only.
-   Craig's painted map (js/ground-data-1.js + js/ground-data-2.js) filling
+   Craig's cleaner painted map (js/ground-data-1.js + js/ground-data-2.js) filling
    the screen, with drag pan and pinch/scroll zoom. Nothing else is loaded:
    no HUD, no menu, no buildings. The rest of the game (js/data.js,
    js/assets.js, js/art.js, js/game.js, js/sprite-data-market.js,
