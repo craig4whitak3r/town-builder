@@ -10,33 +10,36 @@ const now=()=>Date.now();
 const fmtSecs=s=>s>=60?Math.floor(s/60)+'m '+String(Math.ceil(s%60)).padStart(2,'0')+'s':Math.ceil(s)+'s';
 
 function seedTown(){
-  /* Spaced out on the open grass in the middle of Craig's cleaner
-     painting, clear of the river and waterfall rocks (top-left). */
+  /* Spaced out on the open grass in the middle of Craig's extended
+     painting, clear of the river and waterfall (left). */
   const E=(type,x,y,extra)=>Object.assign({id:uid++,type,x,y},extra||{});
   return [
-    E('townhall',1040,380),E('market',1360,400),E('cottage',700,400),E('family',700,660),
-    E('cottage',1360,660),E('bakery',1360,880),
-    E('field',400,640),E('field',400,760),E('field',400,880),
-    E('field',530,640),E('field',530,760),E('field',530,880),
-    E('coop',820,880),E('cowshed',1080,880),
-    E('fountain',1020,640),E('oak',460,400),E('oak',1540,820),E('pine',1520,380),
-    E('flowers',860,540),E('flowers',1180,540),E('lamp',920,730),E('lamp',1120,730),
-    E('bench',940,810),E('bench',1100,810),E('oak',320,780),E('pine',1540,560),
+    E('townhall',1290,380),E('market',1610,400),E('cottage',950,400),E('family',950,660),
+    E('cottage',1610,660),E('bakery',1580,880),
+    E('field',650,640),E('field',650,760),E('field',650,880),
+    E('field',780,640),E('field',780,760),E('field',780,880),
+    E('coop',1070,880),E('cowshed',1330,880),
+    E('fountain',1270,640),E('oak',710,400),E('oak',1500,760),E('pine',1490,340),
+    E('flowers',1110,540),E('flowers',1430,540),E('lamp',1170,730),E('lamp',1370,730),
+    E('bench',1190,810),E('bench',1350,810),E('oak',620,540),E('pine',1540,560),
   ];
 }
 function freshState(){
   uid=1;
-  return {v:1,map:2,coins:700,gems:12,xp:0,lvl:1,barnCap:50,
+  return {v:1,map:3,coins:700,gems:12,xp:0,lvl:1,barnCap:50,
     inv:{wheat:8,corn:6,egg:2},entities:seedTown(),zones:['home'],
     orders:[],goalsClaimed:[],stats:{harvests:0,collects:0,orders:0,builds:0},
     cam:{x:1010,y:580,z:.72},savedAt:now()};
 }
-/* Saves from the old 2600x1800 procedural map: squash y onto the painted
-   2600x1300 map, then nudge anything that landed in the river, sea, snow,
-   rocks, unowned land or on top of a neighbour to the nearest clear grass.
-   Coins, inventory, timers, orders and bought land all carry over. */
+/* Saves from older maps: squash y from the old 2600x1800 procedural
+   map onto the painted 2600x1300 map (map:2 saves are already 1300
+   tall), then nudge anything that landed in the river, lake, sea, snow,
+   rocks, unowned land or on top of a neighbour to the nearest clear
+   grass on Craig's extended painting. Coins, inventory, timers, orders
+   and bought land all carry over. */
 function migrateToPaintedMap(){
-  if(S.map===2)return;
+  if(S.map===3)return;
+  const squash=S.map!==2;
   S.zones=(Array.isArray(S.zones)?S.zones:['home']).filter(id=>ZONES.some(z=>z.id===id));
   if(!S.zones.includes('home'))S.zones.push('home');
   const owned=ZONES.filter(z=>S.zones.includes(z.id));
@@ -51,7 +54,7 @@ function migrateToPaintedMap(){
   };
   for(const e of S.entities){
     if(!CATALOG[e.type])continue;
-    e.y=Math.round(e.y*WORLD.h/1800);
+    if(squash)e.y=Math.round(e.y*WORLD.h/1800);
     if(!clear(e.type,e.x,e.y)){
       let best=null,bestD=1e18;
       for(let x=240;x<=2480;x+=20)for(let y=100;y<=1220;y+=20){
@@ -63,9 +66,9 @@ function migrateToPaintedMap(){
     placed.push(e);
   }
   S.entities=S.entities.filter(e=>CATALOG[e.type]);
-  if(S.cam)S.cam.y=Math.round(S.cam.y*WORLD.h/1800);
+  if(S.cam&&squash)S.cam.y=Math.round(S.cam.y*WORLD.h/1800);
   else S.cam={x:1010,y:580,z:.72};
-  S.map=2;
+  S.map=3;
 }
 let S;
 try{const raw=localStorage.getItem(SAVE_KEY);S=raw?JSON.parse(raw):freshState();

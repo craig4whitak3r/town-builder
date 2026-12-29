@@ -62,14 +62,14 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
 /* ---- Craig's painted map: embedded ground + placement rules ---- */
 {
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  const parts=['js/ground-data-1.js','js/ground-data-2.js'];
+  const parts=['js/ground-data-1.js','js/ground-data-2.js','js/ground-data-3.js','js/ground-data-4.js'];
   /* Stage 1 loads the map only (art.js dormant); once a later stage loads
      art.js again, the ground parts must come before it. */
   const loadsArt=html.includes('src="js/art.js"');
   ok(parts.every(f=>html.includes(`src="${f}"`)) &&
-     (!loadsArt || html.indexOf(parts[1])<html.indexOf('src="js/art.js"')),
-     loadsArt ? 'index.html loads both ground parts before art.js'
-              : 'Stage 1: index.html loads both ground parts (art.js dormant)');
+     (!loadsArt || html.indexOf(parts[parts.length-1])<html.indexOf('src="js/art.js"')),
+     loadsArt ? 'index.html loads all ground parts before art.js'
+              : 'Stage 1: index.html loads all ground parts (art.js dormant)');
   const sandbox={}; vm.createContext(sandbox);
   for (const f of parts) {
     const size=fs.statSync(path.join(root,f)).size;
@@ -133,23 +133,24 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
      !withFile.some(s=>s.startsWith('data:image/webp')),
      'supplied assets/buildings/market.png overrides the embedded market');
 }
-ok(blockedAt(300,250)==='Too wet there', 'river is blocked');
+ok(blockedAt(470,620)==='Too wet there', 'river is blocked');
+ok(blockedAt(150,480)==='Too wet there', 'lake is blocked');
 ok(blockedAt(2300,1100)==='On the beach', 'sea is blocked');
 ok(blockedAt(1600,1120)==='On the beach', 'sand is blocked');
 ok(blockedAt(200,1150)==='Too snowy there', 'snowy corner is blocked');
-ok(blockedAt(2350,60)==='Rocks in the way', 'top-right rocks are blocked');
-ok(blockedAt(200,80)==='Rocks in the way', 'waterfall rocks are blocked');
-ok(blockedAt(2000,120)===null && blockedAt(2400,400)===null &&
-   blockedAt(500,300)===null,
-   'cleaner map: former tree clusters are open grass now');
+ok(blockedAt(2350,60)==='Rocks in the way', 'top forest edge is blocked');
+ok(blockedAt(1600,230)==='Rocks in the way', 'central rock cluster is blocked');
+ok(blockedAt(2050,400)===null && blockedAt(2400,400)===null &&
+   blockedAt(900,300)===null,
+   'extended map: open grass between the clusters is clear');
 ok(blockedAt(1000,600)===null, 'open grass is clear');
 ok(placementBlock('cottage',1000,600)===null, 'cottage fits on open grass');
-ok(placementBlock('cottage',300,250)==='Too wet there', 'cottage cannot sit in the river');
+ok(placementBlock('cottage',470,620)==='Too wet there', 'cottage cannot sit in the river');
 ok(!!placementBlock('cottage',2100,960), 'cottage cannot straddle the beach');
 ok(placementBlock('dirtpath',1000,600)===null && !!placementBlock('dirtpath',2300,1100),
    'paths paint on grass but not in the sea');
-ok(zoneAtPoint(1000,600).id==='home' && zoneAtPoint(2000,430).id==='east' &&
-   zoneAtPoint(1010,1065).id==='south' && zoneAtPoint(2000,835).id==='lake',
+ok(zoneAtPoint(1100,560).id==='home' && zoneAtPoint(2050,400).id==='east' &&
+   zoneAtPoint(1150,1060).id==='south' && zoneAtPoint(1950,820).id==='lake',
    'land zones sit on the grass (home/east/south/seaside)');
 
 /* ---- economy simulation: wheat -> bread -> order, 30 in-game minutes ---- */
@@ -201,7 +202,7 @@ function stubEl(counter){
   };
   sandbox.window.document=sandbox.document;
   vm.createContext(sandbox);
-  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/ground-data-3.js','js/ground-data-4.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
   ok(true,'scripts boot without error at 390x844');
   ok(imgSrcs.filter(v=>v.startsWith('data:image/webp;base64,')).length>=2,
@@ -214,7 +215,7 @@ function stubEl(counter){
   const saved=JSON.parse(store['sunnyvale-town-v1']);
   ok(saved.entities.length>=20 && saved.orders.length===3,
      `saved town: ${saved.entities.length} entities, ${saved.orders.length} orders`);
-  ok(saved.map===2, 'save is on the painted map (map:2)');
+  ok(saved.map===3, 'save is on the extended map (map:3)');
   const home=ZONES[0];
   ok(saved.entities.every(e=>!placementBlock(e.type,e.x,e.y) &&
        footprintPoints(CATALOG[e.type],e.x,e.y).every(([px,py])=>pointInPoly(home.poly,px,py))),
@@ -230,7 +231,7 @@ function stubEl(counter){
                createElement:()=>stubEl(counter2), addEventListener(){}, hidden:false },
     requestAnimationFrame:cb=>{raf2=cb;}, setInterval:()=>0 };
   vm.createContext(sb2);
-  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/ground-data-3.js','js/ground-data-4.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sb2, {filename:f});
   raf2(2000);
   ok(counter2.calls>200,'reload from save boots and renders');
@@ -255,12 +256,12 @@ function stubEl(counter){
     requestAnimationFrame:()=>{}, setInterval:(cb)=>{intervals.push(cb);return 1;},
     setTimeout:()=>0, clearTimeout(){}, confirm:()=>true };
   vm.createContext(sandbox);
-  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/ground-data-3.js','js/ground-data-4.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
   intervals.forEach(cb=>cb());
   const saved=JSON.parse(store['sunnyvale-town-v1']);
   const owned=ZONES.filter(z=>saved.zones.includes(z.id));
-  ok(saved.map===2 && saved.coins===1234 && saved.zones.includes('east'),
+  ok(saved.map===3 && saved.coins===1234 && saved.zones.includes('east'),
      'migration keeps coins and bought land');
   ok(saved.entities.length===4 && saved.entities.every(e=>!placementBlock(e.type,e.x,e.y) &&
        footprintPoints(CATALOG[e.type],e.x,e.y).every(([px,py])=>owned.some(z=>pointInPoly(z.poly,px,py)))),

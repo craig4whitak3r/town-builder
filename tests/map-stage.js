@@ -15,7 +15,8 @@ const near = (a, b, eps) => Math.abs(a - b) <= (eps || 0.001);
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 ok(JSON.stringify(scripts) === JSON.stringify(
-  ['js/ground-data-1.js', 'js/ground-data-2.js', 'js/map.js',
+  ['js/ground-data-1.js', 'js/ground-data-2.js', 'js/ground-data-3.js',
+   'js/ground-data-4.js', 'js/map.js',
    'js/sprite-data-coin.js', 'js/money.js']),
   'index.html loads ground data + map + coin + money only: ' + scripts.join(', '));
 ok(/<link rel="stylesheet" href="css\/map\.css">/.test(html) &&
@@ -109,7 +110,8 @@ ok(webp.slice(0, 4).toString() === 'RIFF' && webp.slice(8, 12).toString() === 'W
    (webp.readUInt16LE(26) & 0x3fff) === 2600 &&
    (webp.readUInt16LE(28) & 0x3fff) === 1300,
   'ground data decodes to a real 2600x1300 WebP (' + webp.length + 'B)');
-for (const f of ['js/ground-data-1.js', 'js/ground-data-2.js'])
+for (const f of ['js/ground-data-1.js', 'js/ground-data-2.js',
+                 'js/ground-data-3.js', 'js/ground-data-4.js'])
   ok(fs.statSync(path.join(root, f)).size < 95000,
     f + ' < 95KB (' + fs.statSync(path.join(root, f)).size + 'B)');
 imgInstance.onload();

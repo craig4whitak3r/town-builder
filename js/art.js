@@ -94,8 +94,8 @@ function drawTerrain(c,W,H){
   for(let i=0;i<900;i++){const x=r()*W,y=r()*H;if(inWater(x,y))continue;
     if(i%3===0)flowerDot(c,x,y,fcols[i%5]);else tuft(c,x,y,.8+r()*.7);}
   for(let i=0;i<40;i++){const x=r()*W,y=r()*H;if(!inWater(x,y))rock(c,x,y,.6+r()*.9);}
-  /* rocks only where the cleaner painting has them (the blocked groups;
-     it has no tree clusters) */
+  /* rocks only where the extended painting has them (the blocked
+     tree/rock clusters around the edges) */
   if(typeof MAP_BLOCKED!=='undefined')
     for(const b of MAP_BLOCKED){
       if(b.why!=='Rocks in the way')continue;

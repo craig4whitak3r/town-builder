@@ -1,6 +1,6 @@
 'use strict';
 /* Stage 1: the map only.
-   Craig's cleaner painted map (js/ground-data-1.js + js/ground-data-2.js),
+   Craig's extended painted map (js/ground-data-1.js to -4.js),
    with drag pan and pinch/scroll/double-tap zoom: right out to the whole
    painting letterboxed on a sea/sky gradient, right in to 5x the
    screen-filling zoom. Nothing else is loaded:
@@ -17,9 +17,9 @@
 
   var VW = 0, VH = 0, DPR = 1;
   /* Camera: centre of the view in world units + zoom (screen px per unit).
-     Opens on the home meadow — river top-left, snow bottom-left, open
-     grass in the middle — rather than the painting's empty centre. */
-  var cam = { x: 800, y: WORLD.h / 2, z: 1 };
+     Opens on the home meadow — river and waterfall to the left, snow
+     bottom-left, wide open grass through the middle. */
+  var cam = { x: 1000, y: WORLD.h / 2, z: 1 };
   var img = null;              /* the painting, once decoded */
   var vel = { x: 0, y: 0 };    /* pan momentum, world units per ms */
   var anim = null;             /* double-tap zoom animation */
