@@ -1,13 +1,66 @@
 'use strict';
 /* Sunnyvale Town Builder — game data. Every timer is <= 300 seconds. */
-const WORLD = { w: 2600, h: 1800 };
-/* Unlockable land. Start area first; expansions bought with coins. */
+/* The world matches Craig's painted map (js/ground-data-*.js): 2:1, with the
+   river + waterfall top-left, open grass through the middle, beach and sea
+   bottom-right, and a snowy corner bottom-left. */
+const WORLD = { w: 2600, h: 1300 };
+/* Unlockable land, as polygons traced over the open grass in the artwork.
+   Start area first; expansions bought with coins. Zone ids are unchanged
+   from the old map so existing saves keep the land they bought. */
 const ZONES = [
-  { id:'home',  name:'Sunnyvale',    x:180,  y:180,  w:1420, h:1080, cost:0 },
-  { id:'east',  name:'East Meadow',  x:1600, y:180,  w:560,  h:760,  cost:900 },
-  { id:'south', name:'South Woods',  x:180,  y:1260, w:1420, h:380,  cost:1400 },
-  { id:'lake',  name:'Lakeside',     x:1600, y:940,  w:560,  h:700,  cost:2200 },
+  { id:'home',  name:'Sunnyvale',    cost:0,    label:[930,520],
+    poly:[[260,80],[1600,80],[1600,940],[300,940],[210,720],[230,480]] },
+  { id:'east',  name:'East Meadow',  cost:900,  label:[1990,430],
+    poly:[[1600,80],[2380,80],[2380,700],[1600,700]] },
+  { id:'south', name:'South Meadow', cost:1400, label:[1010,1065],
+    poly:[[300,940],[1600,940],[1520,1050],[1180,1220],[760,1220],[560,1080],[420,990]] },
+  { id:'lake',  name:'Seaside',      cost:2200, label:[2000,835],
+    poly:[[1600,700],[2380,700],[2480,800],[2150,900],[1820,980],[1600,1010]] },
 ];
+/* Painted scenery nothing can be built on: river, sea/beach, snow, and the
+   dense tree/rock clusters around the edges. Polygons are approximate,
+   traced from the artwork in world units. Small bushes and flower patches
+   in the open grass are deliberately not blocked. */
+const MAP_BLOCKED = [
+  { why:'Too wet there', poly:[[0,0],[791,0],[677,81],[569,168],[447,238],[325,303],[203,379],[95,466],[0,528]] }, /* river + waterfall */
+  { why:'On the beach',  poly:[[1056,1300],[1273,1213],[1503,1143],[1747,1070],[2018,1008],[2261,915],[2492,845],[2600,813],[2600,1300]] }, /* sand + sea */
+  { why:'Too snowy there', poly:[[0,905],[190,950],[330,1040],[460,1140],[590,1300],[0,1300]] }, /* snowy corner */
+  { why:'Too snowy there', poly:[[569,1178],[799,1178],[799,1300],[569,1300]] }, /* snowy pines */
+  { why:'Trees in the way', poly:[[420,200],[650,200],[650,340],[520,350],[430,300]] }, /* river-bend trees */
+  { why:'Trees in the way', poly:[[772,0],[989,0],[989,140],[850,165],[772,110]] }, /* top trees */
+  { why:'Trees in the way', poly:[[1408,0],[1557,0],[1557,95],[1408,95]] }, /* top rocks */
+  { why:'Trees in the way', poly:[[1557,162],[1774,162],[1774,303],[1600,320],[1557,250]] }, /* lone cluster */
+  { why:'Trees in the way', poly:[[1666,0],[2397,0],[2397,200],[2250,270],[2050,230],[1850,260],[1700,180]] }, /* top-right forest */
+  { why:'Trees in the way', poly:[[2505,40],[2600,20],[2600,220],[2520,200]] }, /* far top-right tree */
+  { why:'Trees in the way', poly:[[0,465],[340,465],[340,620],[0,620]] }, /* left trees */
+  { why:'Trees in the way', poly:[[0,772],[135,772],[135,948],[0,948]] }, /* left pine */
+  { why:'Trees in the way', poly:[[2316,311],[2600,311],[2600,555],[2420,520],[2316,430]] }, /* right trees */
+  { why:'Trees in the way', poly:[[2234,555],[2600,555],[2600,826],[2450,800],[2234,700]] }, /* right-mid trees + palms */
+  { why:'Trees in the way', poly:[[2072,826],[2234,826],[2234,962],[2072,962]] }, /* beach palms */
+  { why:'Trees in the way', poly:[[1770,950],[1940,950],[1940,1080],[1770,1080]] }, /* beach palms */
+  { why:'Trees in the way', poly:[[1273,1056],[1422,1056],[1422,1246],[1273,1246]] }, /* pine by the beach */
+];
+function pointInPoly(poly,x,y){
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const[xi,yi]=poly[i],[xj,yj]=poly[j];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
+  }
+  return inside;
+}
+const zoneAtPoint=(x,y)=>ZONES.find(z=>pointInPoly(z.poly,x,y))||null;
+function blockedAt(x,y){
+  for(const b of MAP_BLOCKED)if(pointInPoly(b.poly,x,y))return b.why;
+  return null;
+}
+/* Footprint sample points: centre plus inset corners/edges, so a building
+   cannot straddle the river, beach, snow or a tree cluster. */
+function footprintPoints(d,x,y){
+  const pts=[[x,y]];
+  for(const fx of[-.38,0,.38])for(const fy of[-.32,.32])
+    pts.push([x+fx*d.w,y+fy*d.h]);
+  return pts;
+}
 const ITEMS = {
   wheat:{name:'Wheat',price:3}, corn:{name:'Corn',price:5}, carrot:{name:'Carrot',price:7},
   tomato:{name:'Tomato',price:10}, strawberry:{name:'Strawberry',price:14},
@@ -68,4 +121,14 @@ const GOALS = [
 ];
 const CATS = [ ['houses','Houses'],['farming','Farming'],['factories','Factories'],
                ['community','Community'],['decor','Decor'],['paths','Paths'] ];
-if (typeof module !== 'undefined') module.exports = {WORLD,ZONES,ITEMS,CROPS,CATALOG,RECIPES,GOALS,CATS};
+/* Why this footprint cannot sit on the painted scenery, or null if the
+   ground is clear. Land ownership and overlap are checked in game.js. */
+function placementBlock(type,x,y){
+  for(const[px,py]of footprintPoints(CATALOG[type],x,y)){
+    const why=blockedAt(px,py);
+    if(why)return why;
+  }
+  return null;
+}
+if (typeof module !== 'undefined') module.exports = {WORLD,ZONES,MAP_BLOCKED,ITEMS,CROPS,CATALOG,RECIPES,GOALS,CATS,
+  pointInPoly,zoneAtPoint,blockedAt,footprintPoints,placementBlock};
