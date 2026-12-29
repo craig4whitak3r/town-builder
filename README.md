@@ -3,13 +3,17 @@
 A cosy Township-style town builder that runs entirely in the browser — no
 build step, no dependencies, no accounts.
 
-## Stage 1: the map only
+## Stage 2: the map + your money
 
-We're rebuilding the game **stage by stage with Craig**, starting from just
-his painted map. Right now the page is only the map filling the screen —
-no menu bar, no HUD, no buttons, no buildings, no text.
+We're rebuilding the game **stage by stage with Craig**. Stage 1 was just
+his painted map filling the screen. Stage 2 adds one thing: a **money
+pill** in the top-left corner — Craig's gold coin next to your balance.
+You start with **600**, and the balance is saved on your device, so it's
+still there when you come back. Nothing spends or earns yet, and there's
+still no menu bar, no buttons and no buildings.
 
-- **Drag** to pan around the map (a flick glides to a stop)
+- **Drag** to pan around the map (a flick glides to a stop) — even
+  starting the drag on the money pill
 - **Pinch** or **scroll** to zoom; **double-tap** toggles zoom
 - Zoomed right out, the map still exactly fills the screen, and panning
   stops at the map's edges — you can't lose it
@@ -35,15 +39,17 @@ Open `index.html` in any modern browser, or host the folder anywhere static.
 
 ## Project layout
 
-Loaded now (Stage 1):
+Loaded now (Stages 1–2):
 
 | File | What it does |
 |---|---|
-| `index.html` | Page shell: the map canvas and nothing else |
-| `css/map.css` | Full-screen map styling |
+| `index.html` | Page shell: the map canvas and the money pill |
+| `css/map.css` | Full-screen map styling + the money pill |
 | `js/map.js` | Map camera: drag pan with momentum, pinch/scroll/double-tap zoom, edge bounds |
 | `js/ground-data-1.js`, `js/ground-data-2.js` | Craig's painted map, embedded as base64 WebP in two text files |
-| `tests/map-stage.js` | Node checks for the Stage 1 map (boot, pan/zoom bounds, zero UI) |
+| `js/sprite-data-coin.js` | Craig's gold coin, embedded as base64 WebP (128×128, transparent) |
+| `js/money.js` | Money pill: 600 starting balance, saved in localStorage (`sunnyvale-town-money-v1`) |
+| `tests/map-stage.js` | Node checks for Stages 1–2 (boot, pan/zoom bounds, money pill, persistence) |
 
 Dormant until later stages (kept, not loaded):
 
@@ -62,7 +68,7 @@ Dormant until later stages (kept, not loaded):
 ## Tests
 
 ```sh
-node tests/map-stage.js   # Stage 1 map
+node tests/map-stage.js   # Stages 1-2: map + money
 node tests/simulate.js    # dormant game systems
 ```
 
@@ -79,7 +85,8 @@ sprite key, path and canvas size.
 ## Art & licence
 
 The ground is Craig's own painted map, embedded in
-`js/ground-data-1.js` + `js/ground-data-2.js`. The built-in placeholder
+`js/ground-data-1.js` + `js/ground-data-2.js`, and the money coin is
+Craig's own artwork too, embedded in `js/sprite-data-coin.js`. The built-in placeholder
 building/item artwork is original vector art drawn in code (`js/art.js`) —
 no emoji icons, nothing from any commercial game. Code is MIT licensed;
 see `LICENSE` and `CREDITS.md`.
