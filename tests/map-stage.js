@@ -96,8 +96,11 @@ ok(!!M, 'map.js boots without errors');
 ok(imgInstance && imgInstance.src.startsWith('data:image/webp;base64,UklGR'),
   'embedded painting handed to Image as WebP data URI');
 const webp = Buffer.from(imgInstance.src.split(',')[1], 'base64');
-ok(webp.slice(0, 4).toString() === 'RIFF' && webp.slice(8, 12).toString() === 'WEBP',
-  'ground data decodes to a real WebP (' + webp.length + 'B)');
+ok(webp.slice(0, 4).toString() === 'RIFF' && webp.slice(8, 12).toString() === 'WEBP' &&
+   webp.slice(12, 16).toString() === 'VP8 ' &&
+   (webp.readUInt16LE(26) & 0x3fff) === 1600 &&
+   (webp.readUInt16LE(28) & 0x3fff) === 800,
+  'ground data decodes to a real 1600x800 WebP (' + webp.length + 'B)');
 imgInstance.onload();
 ok(M.ready(), 'map ready after image load');
 
