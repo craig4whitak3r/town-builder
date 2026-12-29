@@ -6,8 +6,9 @@ build step, no dependencies, no accounts.
 ## Stage 2: the map + your money
 
 We're rebuilding the game **stage by stage with Craig**. Stage 1 was just
-his painted map filling the screen. Stage 2 adds one thing: a **money
-pill** in the top-left corner — Craig's gold coin next to your balance.
+his painted map filling the screen (now his cleaner version, with far
+more open grass). Stage 2 adds one thing: a **money pill** in the
+top-left corner — Craig's gold coin next to your balance.
 You start with **600**, and the balance is saved on your device, so it's
 still there when you come back. Nothing spends or earns yet, and there's
 still no menu bar, no buttons and no buildings.
@@ -46,7 +47,7 @@ Loaded now (Stages 1–2):
 | `index.html` | Page shell: the map canvas and the money pill |
 | `css/map.css` | Full-screen map styling + the money pill |
 | `js/map.js` | Map camera: drag pan with momentum, pinch/scroll/double-tap zoom, edge bounds |
-| `js/ground-data-1.js`, `js/ground-data-2.js` | Craig's painted map, embedded as base64 WebP in two text files |
+| `js/ground-data-1.js`, `js/ground-data-2.js` | Craig's cleaner painted map, embedded as base64 WebP in two text files |
 | `js/sprite-data-coin.js` | Craig's gold coin, embedded as base64 WebP (128×128, transparent) |
 | `js/money.js` | Money pill: 600 starting balance, saved in localStorage (`sunnyvale-town-money-v1`) |
 | `tests/map-stage.js` | Node checks for Stages 1–2 (boot, pan/zoom bounds, money pill, persistence) |
@@ -84,7 +85,7 @@ sprite key, path and canvas size.
 
 ## Art & licence
 
-The ground is Craig's own painted map, embedded in
+The ground is Craig's own cleaner painted map, embedded in
 `js/ground-data-1.js` + `js/ground-data-2.js`, and the money coin is
 Craig's own artwork too, embedded in `js/sprite-data-coin.js`. The built-in placeholder
 building/item artwork is original vector art drawn in code (`js/art.js`) —
