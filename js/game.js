@@ -12,7 +12,7 @@ const fmtSecs=s=>s>=60?Math.floor(s/60)+'m '+String(Math.ceil(s%60)).padStart(2,
 function seedTown(){
   /* Spaced out on the open grass in the middle of Craig's cleaner
      painting, clear of the river and waterfall rocks (top-left). */
-  const E=(type,x,y,extra)=>Object.assign({id:uid++,type,x,y},extra||{});
+  const E=(type,x,y,extra)=>Object.assign({id:uid++,type,x:x+PAINTING.x,y:y+PAINTING.y},extra||{});
   return [
     E('townhall',1040,380),E('market',1360,400),E('cottage',700,400),E('family',700,660),
     E('cottage',1360,660),E('bakery',1360,880),
@@ -26,17 +26,25 @@ function seedTown(){
 }
 function freshState(){
   uid=1;
-  return {v:1,map:2,coins:700,gems:12,xp:0,lvl:1,barnCap:50,
+  return {v:1,map:3,coins:700,gems:12,xp:0,lvl:1,barnCap:50,
     inv:{wheat:8,corn:6,egg:2},entities:seedTown(),zones:['home'],
     orders:[],goalsClaimed:[],stats:{harvests:0,collects:0,orders:0,builds:0},
-    cam:{x:1010,y:580,z:.72},savedAt:now()};
+    cam:{x:PAINTING.x+1010,y:PAINTING.y+580,z:.72},savedAt:now()};
 }
-/* Saves from the old 2600x1800 procedural map: squash y onto the painted
-   2600x1300 map, then nudge anything that landed in the river, sea, snow,
-   rocks, unowned land or on top of a neighbour to the nearest clear grass.
-   Coins, inventory, timers, orders and bought land all carry over. */
+/* Save migration to the bigger world (map:3, painting offset by
+   PAINTING.x/y). map:2 saves (painting-only world) just gain the offset.
+   Older saves from the 2600x1800 procedural map: squash y onto the
+   painting, add the offset, then nudge anything that landed in the
+   river, sea, snow, rocks, unowned land or on top of a neighbour to the
+   nearest clear grass. Coins, inventory, timers, orders and bought
+   land all carry over. */
 function migrateToPaintedMap(){
-  if(S.map===2)return;
+  if(S.map===3)return;
+  if(S.map===2){
+    for(const e of S.entities){e.x+=PAINTING.x;e.y+=PAINTING.y;}
+    if(S.cam){S.cam.x+=PAINTING.x;S.cam.y+=PAINTING.y;}
+    S.map=3;return;
+  }
   S.zones=(Array.isArray(S.zones)?S.zones:['home']).filter(id=>ZONES.some(z=>z.id===id));
   if(!S.zones.includes('home'))S.zones.push('home');
   const owned=ZONES.filter(z=>S.zones.includes(z.id));
@@ -51,10 +59,10 @@ function migrateToPaintedMap(){
   };
   for(const e of S.entities){
     if(!CATALOG[e.type])continue;
-    e.y=Math.round(e.y*WORLD.h/1800);
+    e.y=Math.round(e.y*PAINTING.h/1800)+PAINTING.y;e.x+=PAINTING.x;
     if(!clear(e.type,e.x,e.y)){
       let best=null,bestD=1e18;
-      for(let x=240;x<=2480;x+=20)for(let y=100;y<=1220;y+=20){
+      for(let x=PAINTING.x+240;x<=PAINTING.x+2480;x+=20)for(let y=PAINTING.y+100;y<=PAINTING.y+1220;y+=20){
         const dist=(x-e.x)**2+(y-e.y)**2;
         if(dist<bestD&&clear(e.type,x,y)){best=[x,y];bestD=dist;}
       }
@@ -63,9 +71,9 @@ function migrateToPaintedMap(){
     placed.push(e);
   }
   S.entities=S.entities.filter(e=>CATALOG[e.type]);
-  if(S.cam)S.cam.y=Math.round(S.cam.y*WORLD.h/1800);
-  else S.cam={x:1010,y:580,z:.72};
-  S.map=2;
+  if(S.cam){S.cam.x+=PAINTING.x;S.cam.y=Math.round(S.cam.y*PAINTING.h/1800)+PAINTING.y;}
+  else S.cam={x:PAINTING.x+1010,y:PAINTING.y+580,z:.72};
+  S.map=3;
 }
 let S;
 try{const raw=localStorage.getItem(SAVE_KEY);S=raw?JSON.parse(raw):freshState();
@@ -241,9 +249,14 @@ function resize(){
 window.addEventListener('resize',resize);resize();buildTerrain();
 const toWorld=(sx,sy)=>({x:S.cam.x+(sx-VW/2)/S.cam.z,y:S.cam.y+(sy-VH/2)/S.cam.z});
 function clampCam(){
-  S.cam.z=Math.max(.38,Math.min(1.6,S.cam.z));
-  S.cam.x=Math.max(0,Math.min(WORLD.w,S.cam.x));
-  S.cam.y=Math.max(0,Math.min(WORLD.h,S.cam.y));
+  /* Same bounds as js/map.js: fit-the-whole-map out, ~5x cover in,
+     centred when the map is smaller than the screen. */
+  const fit=Math.min(VW/WORLD.w,VH/WORLD.h);
+  const cover=Math.max(VW/PAINTING.w,VH/PAINTING.h);
+  S.cam.z=Math.max(fit,Math.min(Math.max(cover*5,1.6),S.cam.z));
+  const hw=VW/(2*S.cam.z),hh=VH/(2*S.cam.z);
+  S.cam.x=hw>=WORLD.w/2?WORLD.w/2:Math.max(hw,Math.min(WORLD.w-hw,S.cam.x));
+  S.cam.y=hh>=WORLD.h/2?WORLD.h/2:Math.max(hh,Math.min(WORLD.h-hh,S.cam.y));
 }
 function drawSign(c,x,y,lines){
   c.save();c.translate(x,y);
