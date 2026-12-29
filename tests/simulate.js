@@ -81,9 +81,9 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
      `embedded ground decodes to WebP (${(webp.length/1024).toFixed(0)}KB)`);
   ok(webp.length<600000, 'embedded ground well under 600KB');
   ok(webp.slice(12,16).toString()==='VP8 ' &&
-     (webp.readUInt16LE(26)&0x3fff)===1600 &&
-     (webp.readUInt16LE(28)&0x3fff)===800,
-     'embedded ground is 1600x800 (upscaled from Craig\'s 960x480)');
+     (webp.readUInt16LE(26)&0x3fff)===2600 &&
+     (webp.readUInt16LE(28)&0x3fff)===1300,
+     'embedded ground is 2600x1300 (upscaled+sharpened from Craig\'s 960x480)');
 }
 /* ---- Craig's Market building: embedded sprite, file swap still wins ---- */
 {
