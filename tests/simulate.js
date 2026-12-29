@@ -77,6 +77,48 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
      `embedded ground decodes to WebP (${(webp.length/1024).toFixed(0)}KB)`);
   ok(webp.length<600000, 'embedded ground well under 600KB');
 }
+/* ---- Craig's Market building: embedded sprite, file swap still wins ---- */
+{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  ok(html.includes('js/sprite-data-market.js') &&
+     html.indexOf('js/sprite-data-market.js')<html.indexOf('js/art.js'),
+     'index.html loads the market sprite before art.js');
+  const f='js/sprite-data-market.js', size=fs.statSync(path.join(root,f)).size;
+  ok(size<95000, `${f} is ${(size/1024).toFixed(1)}KB (<95KB text upload)`);
+  const sandbox={}; vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
+  const webp=Buffer.from(sandbox.SPRITE_DATA.market,'base64');
+  const M=require(path.join(root,'js/assets.js'));
+  ok(webp.slice(0,4).toString()==='RIFF' && webp.slice(8,12).toString()==='WEBP' &&
+     webp.readUIntLE(24,3)+1===M.buildings.market.w &&
+     webp.readUIntLE(27,3)+1===M.buildings.market.h,
+     `embedded market decodes to ${M.buildings.market.w}x${M.buildings.market.h} WebP (${(webp.length/1024).toFixed(0)}KB)`);
+  /* precedence: embedded art draws until a real market.png is supplied */
+  const drawn=[];
+  const ctx=new Proxy({},{get:(o,k)=>{
+    if(k==='createLinearGradient'||k==='createRadialGradient')return()=>({addColorStop(){}});
+    return (...a)=>{ if(k==='drawImage') drawn.push(a[0].src); };
+  },set:()=>true});
+  const bootArt=fileLoads=>{
+    drawn.length=0; const imgs=[];
+    class Img{ set src(v){ this._src=v; imgs.push(this); } get src(){ return this._src; } }
+    const sb={console,Image:Img,__ctx:ctx}; vm.createContext(sb);
+    for(const f2 of ['js/assets.js','js/sprite-data-market.js','js/art.js'])
+      vm.runInContext(fs.readFileSync(path.join(root,f2),'utf8'), sb, {filename:f2});
+    for(const img of imgs)
+      if(img.src.startsWith('data:image/webp') ||
+         (fileLoads && img.src==='assets/buildings/market.png')) img.onload&&img.onload();
+      else img.onerror&&img.onerror();
+    vm.runInContext("ART.drawBuilding(__ctx,'market',0,0,150,104,null,0)", sb);
+    return drawn.slice();
+  };
+  ok(bootArt(false).some(s=>s.startsWith('data:image/webp;base64,')),
+     'embedded market sprite draws when no market.png is supplied');
+  const withFile=bootArt(true);
+  ok(withFile.includes('assets/buildings/market.png') &&
+     !withFile.some(s=>s.startsWith('data:image/webp')),
+     'supplied assets/buildings/market.png overrides the embedded market');
+}
 ok(blockedAt(300,250)==='Too wet there', 'river is blocked');
 ok(blockedAt(2300,1100)==='On the beach', 'sea is blocked');
 ok(blockedAt(1600,1120)==='On the beach', 'sand is blocked');
@@ -141,11 +183,11 @@ function stubEl(counter){
   };
   sandbox.window.document=sandbox.document;
   vm.createContext(sandbox);
-  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
   ok(true,'scripts boot without error at 390x844');
-  ok(imgSrcs.some(v=>v.startsWith('data:image/webp;base64,')),
-     'embedded painted ground loaded as a WebP data URI');
+  ok(imgSrcs.filter(v=>v.startsWith('data:image/webp;base64,')).length>=2,
+     'embedded painted ground + market sprite loaded as WebP data URIs');
   const before=counter.calls;
   rafCb(1000);                              /* one rendered frame */
   ok(counter.calls>before+200, `one frame drew ${counter.calls-before} canvas ops (terrain+town)`);
@@ -170,7 +212,7 @@ function stubEl(counter){
                createElement:()=>stubEl(counter2), addEventListener(){}, hidden:false },
     requestAnimationFrame:cb=>{raf2=cb;}, setInterval:()=>0 };
   vm.createContext(sb2);
-  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sb2, {filename:f});
   raf2(2000);
   ok(counter2.calls>200,'reload from save boots and renders');
@@ -195,7 +237,7 @@ function stubEl(counter){
     requestAnimationFrame:()=>{}, setInterval:(cb)=>{intervals.push(cb);return 1;},
     setTimeout:()=>0, clearTimeout(){}, confirm:()=>true };
   vm.createContext(sandbox);
-  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/sprite-data-market.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
   intervals.forEach(cb=>cb());
   const saved=JSON.parse(store['sunnyvale-town-v1']);
