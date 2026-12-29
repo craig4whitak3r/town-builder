@@ -94,15 +94,16 @@ function drawTerrain(c,W,H){
   for(let i=0;i<900;i++){const x=r()*W,y=r()*H;if(inWater(x,y))continue;
     if(i%3===0)flowerDot(c,x,y,fcols[i%5]);else tuft(c,x,y,.8+r()*.7);}
   for(let i=0;i<40;i++){const x=r()*W,y=r()*H;if(!inWater(x,y))rock(c,x,y,.6+r()*.9);}
-  /* trees only where the painting has them (the blocked clusters) */
+  /* rocks only where the cleaner painting has them (the blocked groups;
+     it has no tree clusters) */
   if(typeof MAP_BLOCKED!=='undefined')
     for(const b of MAP_BLOCKED){
-      if(b.why!=='Trees in the way')continue;
+      if(b.why!=='Rocks in the way')continue;
       const xs=b.poly.map(p=>p[0]),ys=b.poly.map(p=>p[1]);
       for(let i=0;i<26;i++){
         const x=Math.min(...xs)+r()*(Math.max(...xs)-Math.min(...xs));
         const y=Math.min(...ys)+r()*(Math.max(...ys)-Math.min(...ys));
-        if(pointInPoly(b.poly,x,y))tree(c,x,y,.85+r()*.55,r()<.38,r()<.25);
+        if(pointInPoly(b.poly,x,y))rock(c,x,y,.85+r()*.55);
       }
     }
 }
