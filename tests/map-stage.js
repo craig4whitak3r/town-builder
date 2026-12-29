@@ -1,11 +1,8 @@
 'use strict';
 /* Stage 1+2 checks: index.html loads only the map + money pill, and
    js/map.js boots headlessly (stub DOM/canvas) with pan/pinch/wheel zoom
-   that can never lose the map. The world is bigger now: Craig's painting
-   centred in painted surround; zooming right out fits the whole map
-   (letterboxed, centred), zooming in goes to ~5x the old cover zoom.
-   Stage 2 adds Craig's coin + a persisted 600 starting balance.
-   Run: node tests/map-stage.js */
+   that can never lose the map. Stage 2 adds Craig's coin + a persisted
+   600 starting balance. Run: node tests/map-stage.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 let fails = 0;
@@ -16,8 +13,7 @@ const near = (a, b, eps) => Math.abs(a - b) <= (eps || 0.001);
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 ok(JSON.stringify(scripts) === JSON.stringify(
-  ['js/ground-data-1.js', 'js/ground-data-2.js', 'js/ground-data-3.js',
-   'js/ground-data-4.js', 'js/ground-data-5.js', 'js/map.js',
+  ['js/ground-data-1.js', 'js/ground-data-2.js', 'js/map.js',
    'js/sprite-data-coin.js', 'js/money.js']),
   'index.html loads ground data + map + coin + money only: ' + scripts.join(', '));
 ok(/<link rel="stylesheet" href="css\/map\.css">/.test(html) &&
@@ -53,9 +49,9 @@ ok(/#money\{[^}]*pointer-events:none/.test(mapCss),
 })(root);
 
 /* ---- headless boot at phone size ---- */
-let fakeNow = 0, rafQueue = [], draws = [], fills = [], handlers = {};
+let fakeNow = 0, rafQueue = [], draws = [], handlers = {};
 const ctx = {
-  setTransform() {}, fillRect: (...a) => fills.push(a),
+  setTransform() {}, fillRect() {},
   createLinearGradient: () => ({ addColorStop() {} }),
   drawImage: (...a) => draws.push(a),
 };
@@ -67,7 +63,7 @@ const canvas = {
 };
 let imgInstance = null;
 class FakeImage {
-  constructor() { imgInstance = this; this.naturalWidth = 3360; this.naturalHeight = 1760; }
+  constructor() { imgInstance = this; this.naturalWidth = 1600; this.naturalHeight = 800; }
 }
 const moneyEls = {};
 for (const id of ['money', 'money-amount', 'money-coin'])
@@ -102,9 +98,9 @@ ok(imgInstance && imgInstance.src.startsWith('data:image/webp;base64,UklGR'),
 const webp = Buffer.from(imgInstance.src.split(',')[1], 'base64');
 ok(webp.slice(0, 4).toString() === 'RIFF' && webp.slice(8, 12).toString() === 'WEBP' &&
    webp.slice(12, 16).toString() === 'VP8 ' &&
-   (webp.readUInt16LE(26) & 0x3fff) === 3360 &&
-   (webp.readUInt16LE(28) & 0x3fff) === 1760,
-  'ground data decodes to a real 3360x1760 WebP (' + webp.length + 'B)');
+   (webp.readUInt16LE(26) & 0x3fff) === 1600 &&
+   (webp.readUInt16LE(28) & 0x3fff) === 800,
+  'ground data decodes to a real 1600x800 WebP (' + webp.length + 'B)');
 imgInstance.onload();
 ok(M.ready(), 'map ready after image load');
 
@@ -164,23 +160,15 @@ for (const bad of ['banana', '-50', '']) {
 function lastDraw() { return draws[draws.length - 1]; }
 function srcInBounds(d) {
   return d[1] >= -0.01 && d[2] >= -0.01 &&
-    d[1] + d[3] <= 3360.01 && d[2] + d[4] <= 1760.01 && d[3] > 0 && d[4] > 0;
+    d[1] + d[3] <= 1600.01 && d[2] + d[4] <= 800.01 && d[3] > 0 && d[4] > 0;
 }
 let d = lastDraw();
-ok(M.world.w === 4200 && M.world.h === 2200 &&
-   M.painting.x === 800 && M.painting.y === 450,
-  'world is 4200x2200 with the painting centred at 800,450');
-ok(near(M.minZoom(), 390 / 4200) && near(M.coverZoom(), 844 / 1300) &&
-   near(M.maxZoom(), M.coverZoom() * 5),
-  'zoom range: fit whole map ' + M.minZoom().toFixed(3) +
-  ' .. cover ' + M.coverZoom().toFixed(3) + ' .. max ' + M.maxZoom().toFixed(2));
-ok(near(cam.z, M.coverZoom()),
-  'starts at the old cover framing of the painting (z=' + cam.z.toFixed(3) + ')');
-ok(near(d[5],0,0.5) && near(d[6],0,0.5) && near(d[7],390,0.5) && near(d[8],844,0.5),
-  'map fills the whole 390x844 screen at opening');
-ok(srcInBounds(d), 'opening slice inside the extended painting');
-ok(fills.length > 0 && fills[fills.length - 1][2] === 390,
-  'sea-gradient backdrop painted behind the map');
+ok(near(cam.z, M.minZoom()) && near(cam.z, 844 / 1300),
+  'starts zoomed out to cover (z=' + cam.z.toFixed(3) + ')');
+ok(d[5] === 0 && d[6] === 0 && d[7] === 390 && d[8] === 844,
+  'map fills the whole 390x844 screen');
+ok(srcInBounds(d) && near(d[4], 800, 0.5),
+  'full map height visible, slice inside the painting');
 
 const fire = (type, ev) => (handlers[type] || []).forEach(fn =>
   fn(Object.assign({ preventDefault() {} }, ev)));
@@ -203,9 +191,9 @@ for (let i = 1; i <= 20; i++)
 fire('pointerup', { pointerId: 1, clientX: -1800, clientY: 400, timeStamp: 1100 });
 pump(3000);
 const hw = 390 / (2 * cam.z);
-ok(near(cam.x, 4200 - hw, 0.5), 'pan stops exactly at the right edge, map not lost');
+ok(near(cam.x, 2600 - hw, 0.5), 'pan stops exactly at the right edge, map not lost');
 d = lastDraw();
-ok(srcInBounds(d) && near(d[1] + d[3], 3360, 0.5), 'right edge of world flush with screen');
+ok(srcInBounds(d) && near(d[1] + d[3], 1600, 0.5), 'right edge of painting flush with screen');
 
 /* ---- pinch zoom in, then back out past the limit ---- */
 fire('pointerdown', { pointerId: 1, clientX: 145, clientY: 422, timeStamp: 5000 });
@@ -214,25 +202,17 @@ fire('pointermove', { pointerId: 2, clientX: 345, clientY: 422, timeStamp: 5050 
 ok(cam.z > M.minZoom() * 1.8, 'pinch spreads zoom in (z=' + cam.z.toFixed(3) + ')');
 ok(srcInBounds(lastDraw()), 'pinched view still inside the painting');
 fire('pointermove', { pointerId: 2, clientX: 150, clientY: 422, timeStamp: 5100 });
-ok(near(cam.z, M.minZoom()), 'pinch closed clamps at fit-the-whole-map zoom');
-ok(near(cam.x, 2100, 0.5) && near(cam.y, 1100, 0.5),
-  'at fit zoom the map is centred and cannot be panned away');
-d = lastDraw();
-ok(near(d[5], 0, 0.5) && near(d[7], 390, 0.5) &&
-   near(d[8], 2200 * M.minZoom(), 0.5) &&
-   near(d[6], (844 - d[8]) / 2, 0.5) && near(d[3], 3360, 0.5),
-  'whole extended map visible, letterboxed top/bottom (' +
-  Math.round(d[7]) + 'x' + Math.round(d[8]) + ' centred)');
+ok(near(cam.z, M.minZoom()), 'pinch closed clamps at cover zoom, never smaller');
 fire('pointerup', { pointerId: 2, clientX: 150, clientY: 422, timeStamp: 5150 });
 fire('pointerup', { pointerId: 1, clientX: 145, clientY: 422, timeStamp: 5160 });
 
 /* two fingers sliding together pan the map with them */
-cam.x = 2100; cam.y = 1100; cam.z = M.coverZoom(); M.clampCam();
+cam.x = 1300; cam.y = 650; cam.z = M.minZoom(); M.clampCam();
 fire('pointerdown', { pointerId: 1, clientX: 145, clientY: 422, timeStamp: 6000 });
 fire('pointerdown', { pointerId: 2, clientX: 245, clientY: 422, timeStamp: 6010 });
 fire('pointermove', { pointerId: 1, clientX: 205, clientY: 422, timeStamp: 6050 });
 fire('pointermove', { pointerId: 2, clientX: 305, clientY: 422, timeStamp: 6060 });
-ok(near(cam.x, 2100 - 60 / M.coverZoom(), 2) && near(cam.z, M.coverZoom()),
+ok(near(cam.x, 1300 - 60 / M.minZoom(), 2) && near(cam.z, M.minZoom()),
   'two-finger slide pans without zooming');
 fire('pointerup', { pointerId: 2, clientX: 305, clientY: 422, timeStamp: 6100 });
 fire('pointerup', { pointerId: 1, clientX: 205, clientY: 422, timeStamp: 6110 });
@@ -248,7 +228,7 @@ ok(near(cam.z, M.maxZoom()), 'wheel zoom clamps at max (z=' + cam.z.toFixed(2) +
 ok(srcInBounds(lastDraw()), 'max-zoom view inside the painting');
 
 /* ---- momentum glides, then settles in bounds ---- */
-cam.x = 2100; cam.y = 1100; cam.z = M.coverZoom(); M.clampCam(); M.draw();
+cam.x = 1300; cam.y = 650; cam.z = M.minZoom(); M.clampCam(); M.draw();
 fire('pointerdown', { pointerId: 1, clientX: 300, clientY: 400, timeStamp: 9000 });
 for (let i = 1; i <= 5; i++)
   fire('pointermove', { pointerId: 1, clientX: 300 - i * 24, clientY: 400, timeStamp: 9000 + i * 16 });
@@ -260,31 +240,23 @@ ok(cam.x > atRelease + 20, 'flick keeps gliding after release (+' +
 ok(rafQueue.length === 0 && srcInBounds(lastDraw()), 'glide settles, still in bounds');
 
 /* ---- double-tap toggles zoom ---- */
-cam.x = 2100; cam.y = 1100; cam.z = M.coverZoom(); M.clampCam();
+cam.x = 1300; cam.y = 650; cam.z = M.minZoom(); M.clampCam();
 const tap = t => {
   fire('pointerdown', { pointerId: 1, clientX: 195, clientY: 422, timeStamp: t });
   fire('pointerup', { pointerId: 1, clientX: 195, clientY: 422, timeStamp: t + 60 });
 };
 fakeNow = 20000; tap(20000); tap(20200); pump(600);
-ok(cam.z > M.coverZoom() * 2, 'double-tap zooms in (z=' + cam.z.toFixed(3) + ')');
+ok(cam.z > M.minZoom() * 2, 'double-tap zooms in (z=' + cam.z.toFixed(3) + ')');
 tap(22000); tap(22200); pump(600);
-ok(near(cam.z, M.minZoom(), 0.01) && near(cam.x, 2100, 1),
-  'double-tap again zooms right out to the whole map, centred');
+ok(near(cam.z, M.minZoom(), 0.01), 'double-tap again zooms back out to cover');
 
 /* ---- rotate to landscape: still filling, still bounded ---- */
 sandbox.innerWidth = 844; sandbox.innerHeight = 390;
-cam.x = 4200; cam.y = 2200; cam.z = 99;
+cam.x = 2600; cam.y = 1300; cam.z = 99;
 (sandbox.winHandlers.resize || []).forEach(fn => fn());
 d = lastDraw();
-ok(cam.z <= M.maxZoom() && near(d[7],844,0.5) && near(d[8],390,0.5) && srcInBounds(d),
+ok(cam.z <= M.maxZoom() && d[7] === 844 && d[8] === 390 && srcInBounds(d),
   'landscape resize: map fills 844x390, view bounded');
-/* rotating while zoomed right out keeps the whole map fitted */
-cam.z = M.minZoom(); M.clampCam();
-sandbox.innerWidth = 390; sandbox.innerHeight = 844;
-(sandbox.winHandlers.resize || []).forEach(fn => fn());
-d = lastDraw();
-ok(near(cam.z, M.minZoom()) && near(d[7], 390, 0.5) && near(d[3], 3360, 0.5),
-  'rotate back to portrait: whole map still fitted');
 
 console.log(fails ? '\n' + fails + ' FAILURES' : '\nAll Stage 1+2 map/money checks passed.');
 process.exit(fails ? 1 : 0);
