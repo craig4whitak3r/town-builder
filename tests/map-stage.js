@@ -1,8 +1,10 @@
 'use strict';
 /* Stage 1+2 checks: index.html loads only the map + money pill, and
-   js/map.js boots headlessly (stub DOM/canvas) with pan/pinch/wheel zoom
-   that can never lose the map. Stage 2 adds Craig's coin + a persisted
-   600 starting balance. Run: node tests/map-stage.js */
+   js/map.js boots headlessly (stub DOM/canvas) with pan/pinch/wheel/
+   double-tap zoom from the whole painting letterboxed on a sea/sky
+   gradient (fit) through screen-filling cover to 5x cover, never losing
+   the map. Stage 2 adds Craig's coin + a persisted 600 starting balance.
+   Run: node tests/map-stage.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 let fails = 0;
@@ -36,6 +38,9 @@ ok(/#money\{[^}]*position:fixed/.test(mapCss) &&
   'money pill is fixed top-left, safe-area aware');
 ok(/#money\{[^}]*pointer-events:none/.test(mapCss),
   'money pill never blocks map dragging (pointer-events:none)');
+ok(/background:linear-gradient\(180deg,#b9e6fb/.test(mapCss) &&
+   /#0a639f 100%/.test(mapCss) && !/background:#000/.test(mapCss),
+  'letterbox backdrop is a sea/sky gradient, no black bars');
 
 /* ---- every file stays upload-sized ---- */
 (function walk(dir) {
@@ -50,9 +55,12 @@ ok(/#money\{[^}]*pointer-events:none/.test(mapCss),
 
 /* ---- headless boot at phone size ---- */
 let fakeNow = 0, rafQueue = [], draws = [], handlers = {};
+let fills = [], strokes = [], gradientStops = [];
 const ctx = {
-  setTransform() {}, fillRect() {},
-  createLinearGradient: () => ({ addColorStop() {} }),
+  setTransform() {},
+  fillRect: (...a) => fills.push(a),
+  strokeRect: (...a) => strokes.push(a),
+  createLinearGradient: () => ({ addColorStop: (o, c) => gradientStops.push([o, c]) }),
   drawImage: (...a) => draws.push(a),
 };
 const canvas = {
@@ -63,7 +71,7 @@ const canvas = {
 };
 let imgInstance = null;
 class FakeImage {
-  constructor() { imgInstance = this; this.naturalWidth = 1600; this.naturalHeight = 800; }
+  constructor() { imgInstance = this; this.naturalWidth = 2600; this.naturalHeight = 1300; }
 }
 const moneyEls = {};
 for (const id of ['money', 'money-amount', 'money-coin'])
@@ -98,9 +106,12 @@ ok(imgInstance && imgInstance.src.startsWith('data:image/webp;base64,UklGR'),
 const webp = Buffer.from(imgInstance.src.split(',')[1], 'base64');
 ok(webp.slice(0, 4).toString() === 'RIFF' && webp.slice(8, 12).toString() === 'WEBP' &&
    webp.slice(12, 16).toString() === 'VP8 ' &&
-   (webp.readUInt16LE(26) & 0x3fff) === 1600 &&
-   (webp.readUInt16LE(28) & 0x3fff) === 800,
-  'ground data decodes to a real 1600x800 WebP (' + webp.length + 'B)');
+   (webp.readUInt16LE(26) & 0x3fff) === 2600 &&
+   (webp.readUInt16LE(28) & 0x3fff) === 1300,
+  'ground data decodes to a real 2600x1300 WebP (' + webp.length + 'B)');
+for (const f of ['js/ground-data-1.js', 'js/ground-data-2.js'])
+  ok(fs.statSync(path.join(root, f)).size < 95000,
+    f + ' < 95KB (' + fs.statSync(path.join(root, f)).size + 'B)');
 imgInstance.onload();
 ok(M.ready(), 'map ready after image load');
 
@@ -160,15 +171,21 @@ for (const bad of ['banana', '-50', '']) {
 function lastDraw() { return draws[draws.length - 1]; }
 function srcInBounds(d) {
   return d[1] >= -0.01 && d[2] >= -0.01 &&
-    d[1] + d[3] <= 1600.01 && d[2] + d[4] <= 800.01 && d[3] > 0 && d[4] > 0;
+    d[1] + d[3] <= 2600.01 && d[2] + d[4] <= 1300.01 && d[3] > 0 && d[4] > 0;
 }
+const COVER = 844 / 1300, FIT = 390 / 2600;   /* 390x844 portrait */
 let d = lastDraw();
-ok(near(cam.z, M.minZoom()) && near(cam.z, 844 / 1300),
-  'starts zoomed out to cover (z=' + cam.z.toFixed(3) + ')');
-ok(d[5] === 0 && d[6] === 0 && d[7] === 390 && d[8] === 844,
-  'map fills the whole 390x844 screen');
-ok(srcInBounds(d) && near(d[4], 800, 0.5),
+ok(near(M.coverZoom(), COVER) && near(M.fitZoom(), FIT) &&
+   near(M.minZoom(), FIT) && near(M.maxZoom(), COVER * 5),
+  'zoom range: fit ' + FIT.toFixed(3) + ' (whole map) to max ' +
+  (COVER * 5).toFixed(2) + ' (5x cover ' + COVER.toFixed(3) + ')');
+ok(near(cam.z, COVER), 'starts at cover, filling the screen (z=' + cam.z.toFixed(3) + ')');
+ok(near(d[5], 0, 0.01) && near(d[6], 0, 0.01) &&
+   near(d[7], 390, 0.01) && near(d[8], 844, 0.01),
+  'map fills the whole 390x844 screen at cover');
+ok(srcInBounds(d) && near(d[4], 1300, 0.5),
   'full map height visible, slice inside the painting');
+ok(ctx.imageSmoothingQuality === 'high', 'high-quality smoothing for close zoom');
 
 const fire = (type, ev) => (handlers[type] || []).forEach(fn =>
   fn(Object.assign({ preventDefault() {} }, ev)));
@@ -179,8 +196,9 @@ function pump(ms) {
     q.forEach(fn => fn(fakeNow));
   }
 }
+function setCam(x, y, z) { cam.x = x; cam.y = y; cam.z = z; M.clampCam(); M.draw(); }
 
-/* ---- drag pan, hard-bounded at the map edge ---- */
+/* ---- drag pan at cover, hard-bounded at the map edge ---- */
 const startX = cam.x;
 fire('pointerdown', { pointerId: 1, clientX: 300, clientY: 400, timeStamp: 0 });
 fire('pointermove', { pointerId: 1, clientX: 200, clientY: 400, timeStamp: 50 });
@@ -193,42 +211,81 @@ pump(3000);
 const hw = 390 / (2 * cam.z);
 ok(near(cam.x, 2600 - hw, 0.5), 'pan stops exactly at the right edge, map not lost');
 d = lastDraw();
-ok(srcInBounds(d) && near(d[1] + d[3], 1600, 0.5), 'right edge of painting flush with screen');
+ok(srcInBounds(d) && near(d[1] + d[3], 2600, 0.5), 'right edge of painting flush with screen');
 
-/* ---- pinch zoom in, then back out past the limit ---- */
+/* ---- pinch in, then pinch right out to the whole map ---- */
+setCam(1300, 650, COVER);
 fire('pointerdown', { pointerId: 1, clientX: 145, clientY: 422, timeStamp: 5000 });
 fire('pointerdown', { pointerId: 2, clientX: 245, clientY: 422, timeStamp: 5010 });
 fire('pointermove', { pointerId: 2, clientX: 345, clientY: 422, timeStamp: 5050 });
-ok(cam.z > M.minZoom() * 1.8, 'pinch spreads zoom in (z=' + cam.z.toFixed(3) + ')');
+ok(cam.z > COVER * 1.8, 'pinch spreads zoom in (z=' + cam.z.toFixed(3) + ')');
 ok(srcInBounds(lastDraw()), 'pinched view still inside the painting');
+fills = []; gradientStops = []; strokes = [];
 fire('pointermove', { pointerId: 2, clientX: 150, clientY: 422, timeStamp: 5100 });
-ok(near(cam.z, M.minZoom()), 'pinch closed clamps at cover zoom, never smaller');
-fire('pointerup', { pointerId: 2, clientX: 150, clientY: 422, timeStamp: 5150 });
+fire('pointermove', { pointerId: 2, clientX: 146, clientY: 422, timeStamp: 5120 });
+ok(near(cam.z, FIT) && near(cam.x, 1300) && near(cam.y, 650),
+  'pinch closed clamps at fit, whole map centred');
+d = lastDraw();
+ok(near(d[1], 0, 0.5) && near(d[2], 0, 0.5) && near(d[3], 2600, 0.5) &&
+   near(d[4], 1300, 0.5), 'whole painting drawn at fit');
+ok(near(d[5], 0, 0.5) && near(d[6], (844 - 195) / 2, 0.5) &&
+   near(d[7], 390, 0.5) && near(d[8], 195, 0.5),
+  'whole map letterboxed: 390x195 centred on the 390x844 screen');
+ok(fills.some(f => f[0] === 0 && f[1] === 0 && f[2] === 390 && f[3] === 844) &&
+   gradientStops.length >= 4 && gradientStops[0][1] === '#b9e6fb' &&
+   gradientStops[gradientStops.length - 1][1] === '#0a639f',
+  'sea/sky gradient painted behind the letterbox (sky top, sea bottom)');
+fire('pointerup', { pointerId: 2, clientX: 146, clientY: 422, timeStamp: 5150 });
 fire('pointerup', { pointerId: 1, clientX: 145, clientY: 422, timeStamp: 5160 });
 
-/* two fingers sliding together pan the map with them */
-cam.x = 1300; cam.y = 650; cam.z = M.minZoom(); M.clampCam();
+/* at fit the map cannot be dragged away from centre */
+fire('pointerdown', { pointerId: 1, clientX: 300, clientY: 422, timeStamp: 5300 });
+fire('pointermove', { pointerId: 1, clientX: 60, clientY: 200, timeStamp: 5350 });
+fire('pointerup', { pointerId: 1, clientX: 60, clientY: 200, timeStamp: 5400 });
+pump(2000);
+ok(near(cam.z, FIT) && near(cam.x, 1300) && near(cam.y, 650),
+  'dragging at fit leaves the whole map centred');
+
+/* between fit and cover: filled axis pans, letterboxed axis centred */
+setCam(1300, 9999, 0.3);
+d = lastDraw();
+ok(near(cam.y, 650) && near(d[5], 0, 0.5) && near(d[7], 390, 0.5) &&
+   near(d[6], (844 - 390) / 2, 0.5) && near(d[8], 390, 0.5),
+  'mid zoom: visible slice fills width, letterboxed top/bottom, y centred');
+setCam(9999, 650, 0.3);
+ok(near(cam.x, 2600 - 390 / (2 * 0.3), 0.5) && near(cam.y, 650),
+  'mid zoom: x pan bounded at the painting edge, y stays centred');
+
+/* two fingers sliding together pan the map with them (at cover) */
+setCam(1300, 650, COVER);
 fire('pointerdown', { pointerId: 1, clientX: 145, clientY: 422, timeStamp: 6000 });
 fire('pointerdown', { pointerId: 2, clientX: 245, clientY: 422, timeStamp: 6010 });
 fire('pointermove', { pointerId: 1, clientX: 205, clientY: 422, timeStamp: 6050 });
 fire('pointermove', { pointerId: 2, clientX: 305, clientY: 422, timeStamp: 6060 });
-ok(near(cam.x, 1300 - 60 / M.minZoom(), 2) && near(cam.z, M.minZoom()),
+ok(near(cam.x, 1300 - 60 / COVER, 2) && near(cam.z, COVER),
   'two-finger slide pans without zooming');
 fire('pointerup', { pointerId: 2, clientX: 305, clientY: 422, timeStamp: 6100 });
 fire('pointerup', { pointerId: 1, clientX: 205, clientY: 422, timeStamp: 6110 });
 
-/* ---- wheel zoom keeps the point under the cursor ---- */
-const before = { x: cam.x + (195 - 195) / cam.z, y: cam.y };
+/* ---- wheel zoom about the cursor, out to fit and in to 5x cover ---- */
+setCam(1300, 650, COVER);
 fire('wheel', { clientX: 195, clientY: 422, deltaY: -240, deltaMode: 0 });
-ok(cam.z > M.minZoom() && near(cam.x, before.x, 0.5) && near(cam.y, before.y, 0.5),
+ok(cam.z > COVER && near(cam.x, 1300, 0.5) && near(cam.y, 650, 0.5),
   'wheel zooms about the cursor');
-for (let i = 0; i < 30; i++)
+for (let i = 0; i < 40; i++)
   fire('wheel', { clientX: 195, clientY: 422, deltaY: -240, deltaMode: 0 });
-ok(near(cam.z, M.maxZoom()), 'wheel zoom clamps at max (z=' + cam.z.toFixed(2) + ')');
-ok(srcInBounds(lastDraw()), 'max-zoom view inside the painting');
+d = lastDraw();
+ok(near(cam.z, COVER * 5) && near(d[5], 0, 0.01) && near(d[6], 0, 0.01) &&
+   near(d[7], 390, 0.01) && near(d[8], 844, 0.01) &&
+   srcInBounds(d) && near(d[3], 120, 1),
+  'wheel zoom clamps at 5x cover, ~120px-wide slice fills the screen');
+for (let i = 0; i < 60; i++)
+  fire('wheel', { clientX: 195, clientY: 422, deltaY: 240, deltaMode: 0 });
+ok(near(cam.z, FIT) && near(cam.x, 1300) && near(cam.y, 650),
+  'wheel out clamps at fit, whole map centred');
 
 /* ---- momentum glides, then settles in bounds ---- */
-cam.x = 1300; cam.y = 650; cam.z = M.minZoom(); M.clampCam(); M.draw();
+setCam(1300, 650, COVER);
 fire('pointerdown', { pointerId: 1, clientX: 300, clientY: 400, timeStamp: 9000 });
 for (let i = 1; i <= 5; i++)
   fire('pointermove', { pointerId: 1, clientX: 300 - i * 24, clientY: 400, timeStamp: 9000 + i * 16 });
@@ -239,24 +296,50 @@ ok(cam.x > atRelease + 20, 'flick keeps gliding after release (+' +
   Math.round(cam.x - atRelease) + ' units)');
 ok(rafQueue.length === 0 && srcInBounds(lastDraw()), 'glide settles, still in bounds');
 
-/* ---- double-tap toggles zoom ---- */
-cam.x = 1300; cam.y = 650; cam.z = M.minZoom(); M.clampCam();
-const tap = t => {
-  fire('pointerdown', { pointerId: 1, clientX: 195, clientY: 422, timeStamp: t });
-  fire('pointerup', { pointerId: 1, clientX: 195, clientY: 422, timeStamp: t + 60 });
+/* ---- double-tap: in closer, again out to the whole map ---- */
+setCam(1300, 650, COVER);
+const tap = (t, x, y) => {
+  fire('pointerdown', { pointerId: 1, clientX: x || 195, clientY: y || 422, timeStamp: t });
+  fire('pointerup', { pointerId: 1, clientX: x || 195, clientY: y || 422, timeStamp: t + 60 });
 };
 fakeNow = 20000; tap(20000); tap(20200); pump(600);
-ok(cam.z > M.minZoom() * 2, 'double-tap zooms in (z=' + cam.z.toFixed(3) + ')');
+ok(near(cam.z, COVER * 2.2, 0.01),
+  'double-tap from cover zooms in closer (z=' + cam.z.toFixed(3) + ')');
 tap(22000); tap(22200); pump(600);
-ok(near(cam.z, M.minZoom(), 0.01), 'double-tap again zooms back out to cover');
+d = lastDraw();
+ok(near(cam.z, FIT, 0.001) && near(cam.x, 1300) && near(cam.y, 650) &&
+   near(d[7], 390, 0.5) && near(d[8], 195, 0.5),
+  'double-tap again zooms right out to the whole map');
+tap(24000); tap(24200); pump(600);
+ok(near(cam.z, COVER * 2.2, 0.01), 'double-tap from whole map zooms back in');
+tap(26000); tap(26200); pump(600);
+tap(28000, 195, 100); tap(28200, 195, 100); pump(600);
+ok(near(cam.z, COVER * 2.2, 0.01) && cam.y < 650 && srcInBounds(lastDraw()),
+  'double-tap on the sky letterbox zooms to the nearest map edge');
 
-/* ---- rotate to landscape: still filling, still bounded ---- */
+/* ---- rotation keeps the whole map fitted, both ways ---- */
+setCam(1300, 650, FIT);
+sandbox.innerWidth = 844; sandbox.innerHeight = 390;
+(sandbox.winHandlers.resize || []).forEach(fn => fn());
+d = lastDraw();
+ok(near(cam.z, 390 / 1300) && near(cam.x, 1300) && near(cam.y, 650) &&
+   near(d[5], (844 - 780) / 2, 0.5) && near(d[6], 0, 0.5) &&
+   near(d[7], 780, 0.5) && near(d[8], 390, 0.5),
+  'rotate to landscape at fit: whole map 780x390 centred, side letterbox');
+sandbox.innerWidth = 390; sandbox.innerHeight = 844;
+(sandbox.winHandlers.resize || []).forEach(fn => fn());
+d = lastDraw();
+ok(near(cam.z, FIT) && near(d[6], (844 - 195) / 2, 0.5) && near(d[8], 195, 0.5),
+  'rotate back to portrait at fit: whole map fitted again, not cropped');
+
+/* landscape at close zoom: still filling, still bounded */
 sandbox.innerWidth = 844; sandbox.innerHeight = 390;
 cam.x = 2600; cam.y = 1300; cam.z = 99;
 (sandbox.winHandlers.resize || []).forEach(fn => fn());
 d = lastDraw();
-ok(cam.z <= M.maxZoom() && d[7] === 844 && d[8] === 390 && srcInBounds(d),
-  'landscape resize: map fills 844x390, view bounded');
+ok(near(cam.z, M.maxZoom()) && near(M.maxZoom(), M.coverZoom() * 5) &&
+   near(d[7], 844, 0.01) && near(d[8], 390, 0.01) && srcInBounds(d),
+  'landscape resize: zoom clamps at 5x landscape cover, map fills 844x390');
 
 console.log(fails ? '\n' + fails + ' FAILURES' : '\nAll Stage 1+2 map/money checks passed.');
 process.exit(fails ? 1 : 0);
