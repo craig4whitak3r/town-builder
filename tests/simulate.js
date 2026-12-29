@@ -63,9 +63,13 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
 {
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   const parts=['js/ground-data-1.js','js/ground-data-2.js'];
-  ok(parts.every(f=>html.includes(f)) &&
-     html.indexOf(parts[1])<html.indexOf('js/art.js'),
-     'index.html loads both ground parts before art.js');
+  /* Stage 1 loads the map only (art.js dormant); once a later stage loads
+     art.js again, the ground parts must come before it. */
+  const loadsArt=html.includes('src="js/art.js"');
+  ok(parts.every(f=>html.includes(`src="${f}"`)) &&
+     (!loadsArt || html.indexOf(parts[1])<html.indexOf('src="js/art.js"')),
+     loadsArt ? 'index.html loads both ground parts before art.js'
+              : 'Stage 1: index.html loads both ground parts (art.js dormant)');
   const sandbox={}; vm.createContext(sandbox);
   for (const f of parts) {
     const size=fs.statSync(path.join(root,f)).size;
@@ -80,9 +84,15 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
 /* ---- Craig's Market building: embedded sprite, file swap still wins ---- */
 {
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  ok(html.includes('js/sprite-data-market.js') &&
-     html.indexOf('js/sprite-data-market.js')<html.indexOf('js/art.js'),
-     'index.html loads the market sprite before art.js');
+  /* Stage 1: market sprite dormant with the rest of the game; once art.js
+     is loaded again, the sprite must come before it. */
+  const loadsArt=html.includes('src="js/art.js"');
+  ok(loadsArt
+       ? html.includes('src="js/sprite-data-market.js"') &&
+         html.indexOf('js/sprite-data-market.js')<html.indexOf('src="js/art.js"')
+       : !html.includes('src="js/sprite-data-market.js"'),
+     loadsArt ? 'index.html loads the market sprite before art.js'
+              : 'Stage 1: market sprite kept dormant, not loaded');
   const f='js/sprite-data-market.js', size=fs.statSync(path.join(root,f)).size;
   ok(size<95000, `${f} is ${(size/1024).toFixed(1)}KB (<95KB text upload)`);
   const sandbox={}; vm.createContext(sandbox);
