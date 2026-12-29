@@ -1,25 +1,27 @@
 # Sunnyvale Town Builder
 
 A cosy Township-style town builder that runs entirely in the browser — no
-build step, no dependencies, no accounts. Plant crops, feed animals, run
-factories, fill helicopter orders and grow your town across a big scrolling
-map with unlockable land.
+build step, no dependencies, no accounts.
 
-**Every timer is 5 minutes or less** (most are seconds), and progress keeps
-running while you're away.
+## Stage 1: the map only
+
+We're rebuilding the game **stage by stage with Craig**, starting from just
+his painted map. Right now the page is only the map filling the screen —
+no menu bar, no HUD, no buttons, no buildings, no text.
+
+- **Drag** to pan around the map (a flick glides to a stop)
+- **Pinch** or **scroll** to zoom; **double-tap** toggles zoom
+- Zoomed right out, the map still exactly fills the screen, and panning
+  stops at the map's edges — you can't lose it
+
+The rest of the game built so far (buildings, crops, orders, economy,
+saving, sprite swapping) is **kept in the repo but dormant**: `index.html`
+doesn't load it. Later stages re-add it piece by piece at Craig's
+direction. Nothing has been deleted.
 
 ## Play
 
 Open `index.html` in any modern browser, or host the folder anywhere static.
-
-- **Drag** to look around, **pinch / scroll** to zoom
-- **Tap a field** to plant; **drag across ripe fields** to harvest
-- **Tap animals and factories** to feed, queue recipes and collect
-- **Build** houses, farms, factories, community buildings, decor and paths —
-  drag the ghost to place, tap a building and choose **Move** to rearrange
-- **Orders** pay coins, XP and the odd gem; **Goals** pay bonuses
-- Buy the East Meadow, South Meadow and Seaside to expand across the grass
-- Your town saves automatically in `localStorage` on the device
 
 ## Deploy on GitHub Pages
 
@@ -33,33 +35,46 @@ Open `index.html` in any modern browser, or host the folder anywhere static.
 
 ## Project layout
 
+Loaded now (Stage 1):
+
 | File | What it does |
 |---|---|
-| `index.html` | Page shell, HUD and bottom navigation |
-| `css/style.css` | All UI styling (phone-first, fits 390px) |
+| `index.html` | Page shell: the map canvas and nothing else |
+| `css/map.css` | Full-screen map styling |
+| `js/map.js` | Map camera: drag pan with momentum, pinch/scroll/double-tap zoom, edge bounds |
+| `js/ground-data-1.js`, `js/ground-data-2.js` | Craig's painted map, embedded as base64 WebP in two text files |
+| `tests/map-stage.js` | Node checks for the Stage 1 map (boot, pan/zoom bounds, zero UI) |
+
+Dormant until later stages (kept, not loaded):
+
+| File | What it does |
+|---|---|
+| `css/style.css` | Full UI styling (HUD, menu, sheets; phone-first, fits 390px) |
 | `js/data.js` | Catalog, crops, recipes, goals, land zones — all timers live here |
 | `js/assets.js` | Artwork manifest: every sprite key, file path and canvas size |
-| `ASSETS.md` | How to swap in your own sprites, with the full name/size list |
-| `assets/` | Drop your PNGs in `buildings/`, `items/`, `terrain/` |
-| `js/ground-data-1.js`, `js/ground-data-2.js` | The painted map, embedded as base64 WebP in two text files |
+| `js/sprite-data-market.js` | Craig's blue shop, embedded as the Market sprite |
 | `js/art.js` | Built-in vector art + sprite loading/fallback |
 | `js/game.js` | Game loop, input, economy, orders, saving |
-| `tests/simulate.js` | Node checks: timers, catalog sanity, economy simulation |
+| `ASSETS.md` | How to swap in your own sprites, with the full name/size list |
+| `assets/` | Drop your PNGs in `buildings/`, `items/`, `terrain/` |
+| `tests/simulate.js` | Node checks for the dormant game: timers, catalog, economy |
 
 ## Tests
 
 ```sh
-node tests/simulate.js
+node tests/map-stage.js   # Stage 1 map
+node tests/simulate.js    # dormant game systems
 ```
 
 ## Your own artwork
 
-Every building and item sprite is replaceable file-by-file with **no code
-changes**: drop a transparent PNG into `assets/buildings/` or
-`assets/items/` with the exact name listed in **[ASSETS.md](ASSETS.md)**
+For later stages: every building and item sprite is replaceable file-by-file
+with **no code changes** — drop a transparent PNG into `assets/buildings/`
+or `assets/items/` with the exact name listed in **[ASSETS.md](ASSETS.md)**
 (e.g. `assets/buildings/cottage.png`, `assets/items/wheat.png`) and the
-game uses it automatically. Anything not yet drawn keeps the built-in art.
-`js/assets.js` is the manifest of every sprite key, path and canvas size.
+game uses it automatically once that stage is switched back on. Anything not
+yet drawn keeps the built-in art. `js/assets.js` is the manifest of every
+sprite key, path and canvas size.
 
 ## Art & licence
 
