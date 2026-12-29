@@ -1,7 +1,9 @@
 'use strict';
 /* Stage 1: the map only.
-   Craig's cleaner painted map (js/ground-data-1.js + js/ground-data-2.js) filling
-   the screen, with drag pan and pinch/scroll zoom. Nothing else is loaded:
+   Craig's cleaner painted map (js/ground-data-1.js + js/ground-data-2.js),
+   with drag pan and pinch/scroll/double-tap zoom: right out to the whole
+   painting letterboxed on a sea/sky gradient, right in to 5x the
+   screen-filling zoom. Nothing else is loaded:
    no HUD, no menu, no buildings. The rest of the game (js/data.js,
    js/assets.js, js/art.js, js/game.js, js/sprite-data-market.js,
    css/style.css) stays in the repo dormant, to be re-added stage by stage.
@@ -23,13 +25,22 @@
   var anim = null;             /* double-tap zoom animation */
   var rafId = 0, lastT = 0;
 
-  /* Zoomed right out, the map still exactly fills the screen (cover), so
-     there is never empty space around it and it can't be lost. */
-  function minZoom() { return Math.max(VW / WORLD.w, VH / WORLD.h); }
-  function maxZoom() { return Math.max(minZoom() * 3.5, 1.6); }
+  /* Three zoom landmarks:
+       fit   - the whole painting on screen, centred, letterboxed on the
+               sea/sky gradient (zoom out as far as it goes);
+       cover - the painting exactly fills the screen (the opening view);
+       max   - 5x cover, for a close look at the painting.
+     No extended land is drawn around the painting at any zoom. */
+  function fitZoom() { return Math.min(VW / WORLD.w, VH / WORLD.h); }
+  function coverZoom() { return Math.max(VW / WORLD.w, VH / WORLD.h); }
+  function minZoom() { return fitZoom(); }
+  function maxZoom() { return coverZoom() * 5; }
 
   function clampCam() {
     cam.z = Math.max(minZoom(), Math.min(maxZoom(), cam.z));
+    /* An axis the painting cannot fill stays centred on that axis, so at
+       fit zoom the whole map sits centred and cannot be dragged away;
+       between fit and cover the filled axis still pans, bounded. */
     var hw = VW / (2 * cam.z), hh = VH / (2 * cam.z);
     cam.x = hw >= WORLD.w / 2 ? WORLD.w / 2
       : Math.max(hw, Math.min(WORLD.w - hw, cam.x));
@@ -37,25 +48,45 @@
       : Math.max(hh, Math.min(WORLD.h - hh, cam.y));
   }
 
+  /* Sea/sky backdrop behind the letterboxed painting: pale sky at the
+     top deepening to sea at the bottom. No black bars, no extra land. */
+  function drawBackdrop() {
+    var g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, '#b9e6fb'); g.addColorStop(0.36, '#6fc2ec');
+    g.addColorStop(0.62, '#1d8acb'); g.addColorStop(1, '#0a639f');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  }
+
   function draw() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (!img) {
-      /* While the painting decodes: plain grass-to-sea wash, no text. */
-      var g = ctx.createLinearGradient(0, 0, 0, VH);
-      g.addColorStop(0, '#7cc94a'); g.addColorStop(0.72, '#6fbf3f');
-      g.addColorStop(1, '#1a7fc4');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-      return;
-    }
-    /* Draw only the visible slice of the painting. */
-    var hw = VW / (2 * cam.z), hh = VH / (2 * cam.z);
-    var sx = (cam.x - hw) / WORLD.w * img.naturalWidth;
-    var sy = (cam.y - hh) / WORLD.h * img.naturalHeight;
-    var sw = VW / cam.z / WORLD.w * img.naturalWidth;
-    var sh = VH / cam.z / WORLD.h * img.naturalHeight;
+    /* Backdrop only where it can show: letterboxed, or while loading. */
+    if (!img || cam.z < coverZoom()) drawBackdrop();
+    if (!img) return;   /* backdrop wash while the painting decodes */
+    /* Draw the part of the painting inside the view: intersect the
+       visible world rect with the painting, so zoomed out the whole
+       painting lands centred on the gradient and zoomed in only the
+       visible slice is scaled (high-quality smoothing for close zoom). */
+    var vx0 = cam.x - VW / (2 * cam.z), vy0 = cam.y - VH / (2 * cam.z);
+    var ix0 = Math.max(0, vx0), iy0 = Math.max(0, vy0);
+    var ix1 = Math.min(WORLD.w, vx0 + VW / cam.z);
+    var iy1 = Math.min(WORLD.h, vy0 + VH / cam.z);
+    if (ix1 <= ix0 || iy1 <= iy0) return;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, VW, VH);
+    ctx.drawImage(img,
+      ix0 / WORLD.w * img.naturalWidth, iy0 / WORLD.h * img.naturalHeight,
+      (ix1 - ix0) / WORLD.w * img.naturalWidth,
+      (iy1 - iy0) / WORLD.h * img.naturalHeight,
+      (ix0 - vx0) * cam.z, (iy0 - vy0) * cam.z,
+      (ix1 - ix0) * cam.z, (iy1 - iy0) * cam.z);
+    /* A hairline edge where the painting meets the gradient, so the
+       letterboxed map reads as one picture. Skipped when it fills. */
+    if (cam.z < coverZoom()) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(VW / 2 - cam.x * cam.z + 0.5, VH / 2 - cam.y * cam.z + 0.5,
+        WORLD.w * cam.z - 1, WORLD.h * cam.z - 1);
+    }
   }
 
   function frame(t) {
@@ -82,10 +113,15 @@
   function kick() { if (!rafId) { lastT = 0; rafId = requestAnimationFrame(frame); } }
 
   function resize() {
+    /* If the whole map was fitted before the resize/rotation, fit it
+       again afterwards: landscape fit is a different zoom, and simply
+       clamping would leave the sides cropped after rotating back. */
+    var wasFit = VW > 0 && VH > 0 && cam.z <= fitZoom() * 1.001;
     DPR = Math.min(2, window.devicePixelRatio || 1);
     VW = window.innerWidth; VH = window.innerHeight;
     canvas.width = Math.round(VW * DPR);
     canvas.height = Math.round(VH * DPR);
+    if (wasFit) { cam.z = fitZoom(); cam.x = WORLD.w / 2; cam.y = WORLD.h / 2; }
     clampCam(); draw();
   }
   window.addEventListener('resize', resize);
@@ -169,14 +205,21 @@
       if (now - lastTap.t < 320 &&
           Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) < 48) {
         lastTap.t = 0;
-        var target = cam.z > minZoom() * 1.15 ? minZoom()
-          : Math.min(maxZoom(), minZoom() * 2.2);
+        /* Double-tap in closer; double-tap again right out to the whole
+           map. From the opening cover view (or from fit) the first
+           double-tap goes in to 2.2x cover, centred on the tap. */
+        var zoomIn = cam.z < coverZoom() * 1.5;
+        var target = zoomIn ? Math.min(maxZoom(), coverZoom() * 2.2)
+          : fitZoom();
         var wx = cam.x + (ev.clientX - VW / 2) / cam.z;
         var wy = cam.y + (ev.clientY - VH / 2) / cam.z;
+        /* A tap on the letterbox gradient zooms to the nearest edge. */
+        wx = Math.max(0, Math.min(WORLD.w, wx));
+        wy = Math.max(0, Math.min(WORLD.h, wy));
         anim = { t0: performance.now(), ms: 320,
                  x0: cam.x, y0: cam.y, z0: cam.z, z1: target,
-                 x1: wx - (ev.clientX - VW / 2) / target,
-                 y1: wy - (ev.clientY - VH / 2) / target };
+                 x1: zoomIn ? wx - (ev.clientX - VW / 2) / target : WORLD.w / 2,
+                 y1: zoomIn ? wy - (ev.clientY - VH / 2) / target : WORLD.h / 2 };
         kick();
       } else {
         lastTap = { t: now, x: ev.clientX, y: ev.clientY };
@@ -198,7 +241,7 @@
 
   /* ---- load Craig's painting from the embedded data ---- */
   resize();   /* wash + bounds straight away, before the image decodes */
-  cam.z = minZoom(); clampCam(); draw();
+  cam.z = coverZoom(); clampCam(); draw();   /* opens filling the screen */
   var parts = window.GROUND_DATA_PARTS;
   if (parts && parts.length) {
     var image = new Image();
@@ -210,7 +253,8 @@
   /* Small handle for tests and later stages. */
   window.TownMap = {
     world: WORLD, camera: cam,
-    minZoom: minZoom, maxZoom: maxZoom, clampCam: clampCam,
+    minZoom: minZoom, maxZoom: maxZoom,
+    fitZoom: fitZoom, coverZoom: coverZoom, clampCam: clampCam,
     zoomAt: zoomAt, draw: draw,
     ready: function () { return !!img; }
   };
