@@ -80,6 +80,10 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
   ok(webp.slice(0,4).toString()==='RIFF' && webp.slice(8,12).toString()==='WEBP',
      `embedded ground decodes to WebP (${(webp.length/1024).toFixed(0)}KB)`);
   ok(webp.length<600000, 'embedded ground well under 600KB');
+  ok(webp.slice(12,16).toString()==='VP8 ' &&
+     (webp.readUInt16LE(26)&0x3fff)===1600 &&
+     (webp.readUInt16LE(28)&0x3fff)===800,
+     'embedded ground is 1600x800 (upscaled from Craig\'s 960x480)');
 }
 /* ---- Craig's Market building: embedded sprite, file swap still wins ---- */
 {
@@ -133,7 +137,11 @@ ok(blockedAt(300,250)==='Too wet there', 'river is blocked');
 ok(blockedAt(2300,1100)==='On the beach', 'sea is blocked');
 ok(blockedAt(1600,1120)==='On the beach', 'sand is blocked');
 ok(blockedAt(200,1150)==='Too snowy there', 'snowy corner is blocked');
-ok(blockedAt(2000,120)==='Trees in the way', 'top-right forest is blocked');
+ok(blockedAt(2350,60)==='Rocks in the way', 'top-right rocks are blocked');
+ok(blockedAt(200,80)==='Rocks in the way', 'waterfall rocks are blocked');
+ok(blockedAt(2000,120)===null && blockedAt(2400,400)===null &&
+   blockedAt(500,300)===null,
+   'cleaner map: former tree clusters are open grass now');
 ok(blockedAt(1000,600)===null, 'open grass is clear');
 ok(placementBlock('cottage',1000,600)===null, 'cottage fits on open grass');
 ok(placementBlock('cottage',300,250)==='Too wet there', 'cottage cannot sit in the river');
