@@ -3,7 +3,8 @@
    boot of the real game scripts against stub DOM/canvas. Run: node tests/simulate.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
-const {WORLD,ZONES,ITEMS,CROPS,CATALOG,RECIPES,GOALS} = require(path.join(root,'js/data.js'));
+const {WORLD,ZONES,ITEMS,CROPS,CATALOG,RECIPES,GOALS,
+  pointInPoly,zoneAtPoint,blockedAt,footprintPoints,placementBlock} = require(path.join(root,'js/data.js'));
 let fails = 0;
 const ok = (cond,msg)=>{ console.log((cond?'PASS':'FAIL')+'  '+msg); if(!cond) fails++; };
 
@@ -32,7 +33,10 @@ for (const d of Object.values(CATALOG)) {
   ok(d.cost>0 && d.w>0 && d.h>0, `${d.name} has cost + footprint`);
 }
 ok(ZONES[0].cost===0 && ZONES.length===4, 'home zone free + 3 expansions');
-ok(WORLD.w>=2400 && WORLD.h>=1600, `big map ${WORLD.w}x${WORLD.h}`);
+ok(WORLD.w===2600 && WORLD.h===1300, `world matches the painting's 2:1 aspect ${WORLD.w}x${WORLD.h}`);
+for (const z of ZONES)
+  ok(z.poly.length>=4 && pointInPoly(z.poly,z.label[0],z.label[1]) && !blockedAt(z.label[0],z.label[1]),
+     `${z.name} is a grass polygon with a clear sign spot`);
 ok(GOALS.length>=6, `${GOALS.length} goals`);
 
 /* ---- artwork manifest: every sprite replaceable by file name ---- */
@@ -54,6 +58,39 @@ ok(GOALS.length>=6, `${GOALS.length} goals`);
      Object.keys(ITEMS).every(k=>guide.includes(k+'.png')),
      'ASSETS.md lists every sprite name');
 }
+
+/* ---- Craig's painted map: embedded ground + placement rules ---- */
+{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const parts=['js/ground-data-1.js','js/ground-data-2.js'];
+  ok(parts.every(f=>html.includes(f)) &&
+     html.indexOf(parts[1])<html.indexOf('js/art.js'),
+     'index.html loads both ground parts before art.js');
+  const sandbox={}; vm.createContext(sandbox);
+  for (const f of parts) {
+    const size=fs.statSync(path.join(root,f)).size;
+    ok(size<95000, `${f} is ${(size/1024).toFixed(1)}KB (<95KB text upload)`);
+    vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
+  }
+  const webp=Buffer.from(sandbox.GROUND_DATA_PARTS.join(''),'base64');
+  ok(webp.slice(0,4).toString()==='RIFF' && webp.slice(8,12).toString()==='WEBP',
+     `embedded ground decodes to WebP (${(webp.length/1024).toFixed(0)}KB)`);
+  ok(webp.length<600000, 'embedded ground well under 600KB');
+}
+ok(blockedAt(300,250)==='Too wet there', 'river is blocked');
+ok(blockedAt(2300,1100)==='On the beach', 'sea is blocked');
+ok(blockedAt(1600,1120)==='On the beach', 'sand is blocked');
+ok(blockedAt(200,1150)==='Too snowy there', 'snowy corner is blocked');
+ok(blockedAt(2000,120)==='Trees in the way', 'top-right forest is blocked');
+ok(blockedAt(1000,600)===null, 'open grass is clear');
+ok(placementBlock('cottage',1000,600)===null, 'cottage fits on open grass');
+ok(placementBlock('cottage',300,250)==='Too wet there', 'cottage cannot sit in the river');
+ok(!!placementBlock('cottage',2100,960), 'cottage cannot straddle the beach');
+ok(placementBlock('dirtpath',1000,600)===null && !!placementBlock('dirtpath',2300,1100),
+   'paths paint on grass but not in the sea');
+ok(zoneAtPoint(1000,600).id==='home' && zoneAtPoint(2000,430).id==='east' &&
+   zoneAtPoint(1010,1065).id==='south' && zoneAtPoint(2000,835).id==='lake',
+   'land zones sit on the grass (home/east/south/seaside)');
 
 /* ---- economy simulation: wheat -> bread -> order, 30 in-game minutes ---- */
 {
@@ -87,8 +124,11 @@ function stubEl(counter){
     getContext:()=>stubCtx(counter) };
 }
 {
-  const counter={calls:0}, intervals=[], store={};
+  const counter={calls:0}, intervals=[], store={}, imgSrcs=[];
   let rafCb=null;
+  class FakeImage{ set src(v){ imgSrcs.push(v);
+    if(v.startsWith('data:image/webp')) this.onload&&this.onload();
+    else this.onerror&&this.onerror(); } }
   const sandbox={
     console, Math, JSON, Date, Object, Array, Set, Map, Promise,
     localStorage:{ getItem:k=>store[k]||null, setItem:(k,v)=>{store[k]=v;} },
@@ -97,13 +137,15 @@ function stubEl(counter){
     window:{ innerWidth:390, innerHeight:844, devicePixelRatio:2, addEventListener(){} },
     requestAnimationFrame:cb=>{rafCb=cb;},
     setInterval:(cb,ms)=>{intervals.push(cb);return intervals.length;},
-    setTimeout:()=>0, clearTimeout(){}, confirm:()=>true,
+    setTimeout:()=>0, clearTimeout(){}, confirm:()=>true, Image:FakeImage,
   };
   sandbox.window.document=sandbox.document;
   vm.createContext(sandbox);
-  for (const f of ['js/data.js','js/assets.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
   ok(true,'scripts boot without error at 390x844');
+  ok(imgSrcs.some(v=>v.startsWith('data:image/webp;base64,')),
+     'embedded painted ground loaded as a WebP data URI');
   const before=counter.calls;
   rafCb(1000);                              /* one rendered frame */
   ok(counter.calls>before+200, `one frame drew ${counter.calls-before} canvas ops (terrain+town)`);
@@ -112,6 +154,15 @@ function stubEl(counter){
   const saved=JSON.parse(store['sunnyvale-town-v1']);
   ok(saved.entities.length>=20 && saved.orders.length===3,
      `saved town: ${saved.entities.length} entities, ${saved.orders.length} orders`);
+  ok(saved.map===2, 'save is on the painted map (map:2)');
+  const home=ZONES[0];
+  ok(saved.entities.every(e=>!placementBlock(e.type,e.x,e.y) &&
+       footprintPoints(CATALOG[e.type],e.x,e.y).every(([px,py])=>pointInPoly(home.poly,px,py))),
+     'starting town sits spaced on clear home grass');
+  ok(saved.entities.every((e,i)=>saved.entities.every((o,j)=>i===j||
+       Math.abs(e.x-o.x)>=(CATALOG[e.type].w+CATALOG[o.type].w)/2-14 ||
+       Math.abs(e.y-o.y)>=(CATALOG[e.type].h+CATALOG[o.type].h)/2-10)),
+     'starting town has no overlapping buildings');
   /* reload from that save in a fresh context */
   const counter2={calls:0}; let raf2=null;
   const sb2={...sandbox,
@@ -119,10 +170,41 @@ function stubEl(counter){
                createElement:()=>stubEl(counter2), addEventListener(){}, hidden:false },
     requestAnimationFrame:cb=>{raf2=cb;}, setInterval:()=>0 };
   vm.createContext(sb2);
-  for (const f of ['js/data.js','js/assets.js','js/art.js','js/game.js'])
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/art.js','js/game.js'])
     vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sb2, {filename:f});
   raf2(2000);
   ok(counter2.calls>200,'reload from save boots and renders');
+}
+
+/* ---- old-map save migrates onto the painting ---- */
+{
+  const counter={calls:0}, store={};
+  const old={v:1,coins:1234,gems:3,xp:10,lvl:2,barnCap:50,inv:{wheat:5},
+    entities:[{id:1,type:'townhall',x:900,y:600},{id:2,type:'cottage',x:2300,y:1500},
+              {id:3,type:'field',x:300,y:350,crop:'wheat',secs:15,endAt:Date.now()+10000},
+              {id:4,type:'bakery',x:1480,y:620}],
+    zones:['home','east'],orders:[],goalsClaimed:[],
+    stats:{harvests:0,collects:0,orders:0,builds:0},cam:{x:900,y:760,z:.68}};
+  store['sunnyvale-town-v1']=JSON.stringify(old);
+  const intervals=[];
+  const sandbox={ console, Math, JSON, Date, Object, Array, Set, Map, Promise,
+    localStorage:{ getItem:k=>store[k]||null, setItem:(k,v)=>{store[k]=v;} },
+    document:{ querySelector:()=>stubEl(counter), querySelectorAll:()=>[],
+               createElement:()=>stubEl(counter), addEventListener(){}, hidden:false },
+    window:{ innerWidth:390, innerHeight:844, devicePixelRatio:2, addEventListener(){} },
+    requestAnimationFrame:()=>{}, setInterval:(cb)=>{intervals.push(cb);return 1;},
+    setTimeout:()=>0, clearTimeout(){}, confirm:()=>true };
+  vm.createContext(sandbox);
+  for (const f of ['js/data.js','js/ground-data-1.js','js/ground-data-2.js','js/assets.js','js/art.js','js/game.js'])
+    vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), sandbox, {filename:f});
+  intervals.forEach(cb=>cb());
+  const saved=JSON.parse(store['sunnyvale-town-v1']);
+  const owned=ZONES.filter(z=>saved.zones.includes(z.id));
+  ok(saved.map===2 && saved.coins===1234 && saved.zones.includes('east'),
+     'migration keeps coins and bought land');
+  ok(saved.entities.length===4 && saved.entities.every(e=>!placementBlock(e.type,e.x,e.y) &&
+       footprintPoints(CATALOG[e.type],e.x,e.y).every(([px,py])=>owned.some(z=>pointInPoly(z.poly,px,py)))),
+     'migrated buildings all land on clear owned grass (sea/river ones nudged)');
 }
 
 /* ---- file sizes for text-only upload ---- */
