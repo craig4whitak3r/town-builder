@@ -10,8 +10,8 @@ const now=()=>Date.now();
 const fmtSecs=s=>s>=60?Math.floor(s/60)+'m '+String(Math.ceil(s%60)).padStart(2,'0')+'s':Math.ceil(s)+'s';
 
 function seedTown(){
-  /* Spaced out on the open grass in the middle of Craig's painting,
-     clear of the river trees (top-left) and the lone cluster (top-right). */
+  /* Spaced out on the open grass in the middle of Craig's cleaner
+     painting, clear of the river and waterfall rocks (top-left). */
   const E=(type,x,y,extra)=>Object.assign({id:uid++,type,x,y},extra||{});
   return [
     E('townhall',1040,380),E('market',1360,400),E('cottage',700,400),E('family',700,660),
@@ -33,7 +33,7 @@ function freshState(){
 }
 /* Saves from the old 2600x1800 procedural map: squash y onto the painted
    2600x1300 map, then nudge anything that landed in the river, sea, snow,
-   trees, unowned land or on top of a neighbour to the nearest clear grass.
+   rocks, unowned land or on top of a neighbour to the nearest clear grass.
    Coins, inventory, timers, orders and bought land all carry over. */
 function migrateToPaintedMap(){
   if(S.map===2)return;
@@ -180,7 +180,7 @@ function tapReady(e){
 function zoneAt(x,y){return zoneAtPoint(x,y);}
 function canPlace(type,x,y,ignoreId){
   const d=CATALOG[type];
-  const why=placementBlock(type,x,y);   /* river, beach, snow, trees */
+  const why=placementBlock(type,x,y);   /* river, beach, snow, rocks */
   if(why)return why;
   const owned=ZONES.filter(z=>S.zones.includes(z.id));
   if(!footprintPoints(d,x,y).every(([px,py])=>owned.some(z=>pointInPoly(z.poly,px,py))))
