@@ -228,8 +228,8 @@ const ASSET_MANIFEST = {
     "ground": {
       "file": "assets/terrain/ground.png",
       "name": "Full map ground (overrides the embedded painting)",
-      "w": 2600,
-      "h": 1300
+      "w": 4200,
+      "h": 2200
     }
   }
 };
