@@ -18,7 +18,7 @@ Open `index.html` in any modern browser, or host the folder anywhere static.
 - **Build** houses, farms, factories, community buildings, decor and paths —
   drag the ghost to place, tap a building and choose **Move** to rearrange
 - **Orders** pay coins, XP and the odd gem; **Goals** pay bonuses
-- Buy the East Meadow, South Woods and Lakeside to expand
+- Buy the East Meadow, South Meadow and Seaside to expand across the grass
 - Your town saves automatically in `localStorage` on the device
 
 ## Deploy on GitHub Pages
@@ -41,6 +41,7 @@ Open `index.html` in any modern browser, or host the folder anywhere static.
 | `js/assets.js` | Artwork manifest: every sprite key, file path and canvas size |
 | `ASSETS.md` | How to swap in your own sprites, with the full name/size list |
 | `assets/` | Drop your PNGs in `buildings/`, `items/`, `terrain/` |
+| `js/ground-data-1.js`, `js/ground-data-2.js` | The painted map, embedded as base64 WebP in two text files |
 | `js/art.js` | Built-in vector art + sprite loading/fallback |
 | `js/game.js` | Game loop, input, economy, orders, saving |
 | `tests/simulate.js` | Node checks: timers, catalog sanity, economy simulation |
@@ -62,6 +63,8 @@ game uses it automatically. Anything not yet drawn keeps the built-in art.
 
 ## Art & licence
 
-The built-in placeholder artwork is original vector art drawn in code
-(`js/art.js`) — no third-party assets, no emoji icons, nothing from any
-commercial game. Code is MIT licensed; see `LICENSE` and `CREDITS.md`.
+The ground is Craig's own painted map, embedded in
+`js/ground-data-1.js` + `js/ground-data-2.js`. The built-in placeholder
+building/item artwork is original vector art drawn in code (`js/art.js`) —
+no emoji icons, nothing from any commercial game. Code is MIT licensed;
+see `LICENSE` and `CREDITS.md`.
