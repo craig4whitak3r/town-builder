@@ -85,21 +85,26 @@ Used in the barn, orders, recipes and the ready-bubbles over buildings.
 
 The cleaner map painting (river and waterfall top-left, wide open grass
 through the middle and right, beach and sea bottom-right, snowy corner
-bottom-left, and just a few rock groups around the edges) is embedded in
-the game as `js/ground-data-1.js` + `js/ground-data-2.js` (base64 WebP,
-split so each file uploads as text). You don't need to do anything — it
-just loads. Building placement follows the painting: no building on the
-river, beach, sea, snow or the rock groups; the open grass is yours.
+bottom-left, and just a few rock groups around the edges) now sits in
+the middle of a bigger world, with matching meadows, forest, coast,
+river and snow painted around it. The whole 4200×2200 world is embedded
+in the game as `js/ground-data-1.js` … `js/ground-data-5.js` (base64
+WebP, split so each file uploads as text). You don't need to do
+anything — it just loads. Building placement follows the painting: no
+building on the river, beach, sea, snow or the rock groups; the open
+grass is yours. The surrounding land is locked scenery for now — future
+expansion, not buildable yet.
 
 | File | What | Canvas size |
 |---|---|---|
-| `assets/terrain/ground.png` | Optional replacement for the whole painted map | 2600×1300 |
+| `assets/terrain/ground.png` | Optional replacement for the whole painted map | 4200×2200 |
 
 Only supply `ground.png` if you want to repaint the entire ground; it
 overrides the embedded painting, and buildings, locked-land shading and
-signs are still drawn on top. Keep the river top-left, beach/sea
-bottom-right and snow bottom-left roughly where they are, or the placement
-rules won't match the picture.
+signs are still drawn on top. Keep Craig's painting in the middle
+(800,450 to 3400,1750 in world units — river top-left of it, beach/sea
+bottom-right, snow bottom-left), or the placement rules won't match
+the picture.
 
 ## The manifest
 
