@@ -1,28 +1,41 @@
 'use strict';
-/* Stage 1 checks: index.html loads only the map, and js/map.js boots
-   headlessly (stub DOM/canvas) with pan/pinch/wheel zoom that can never
-   lose the map. Run: node tests/map-stage.js */
+/* Stage 1+2 checks: index.html loads only the map + money pill, and
+   js/map.js boots headlessly (stub DOM/canvas) with pan/pinch/wheel zoom
+   that can never lose the map. Stage 2 adds Craig's coin + a persisted
+   600 starting balance. Run: node tests/map-stage.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + msg); if (!cond) fails++; };
 const near = (a, b, eps) => Math.abs(a - b) <= (eps || 0.001);
 
-/* ---- index.html: map only, zero UI ---- */
+/* ---- index.html: map + money pill, no other UI ---- */
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 ok(JSON.stringify(scripts) === JSON.stringify(
-  ['js/ground-data-1.js', 'js/ground-data-2.js', 'js/map.js']),
-  'index.html loads only ground data + map.js: ' + scripts.join(', '));
+  ['js/ground-data-1.js', 'js/ground-data-2.js', 'js/map.js',
+   'js/sprite-data-coin.js', 'js/money.js']),
+  'index.html loads ground data + map + coin + money only: ' + scripts.join(', '));
 ok(/<link rel="stylesheet" href="css\/map\.css">/.test(html) &&
    !/href="css\/style\.css"/.test(html), 'index.html loads css/map.css only');
-ok(!/<(button|header|nav|section|div|h1|p)[\s>]/.test(html),
-  'no HUD/menu/buttons/text elements in index.html');
-const bodyText = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '').trim();
-ok(bodyText === 'Sunnyvale Town Builder', 'only text is the tab title');
+ok(!/<(button|header|nav|section|h1|p)[\s>]/.test(html),
+  'no menu/buttons/text elements in index.html');
+ok((html.match(/<div[\s>]/g) || []).length === 1 &&
+   /<div id="money"[^>]*><img id="money-coin"[^>]*><span id="money-amount">600<\/span><\/div>/.test(html),
+  'the only UI element is the money pill (coin + 600)');
+const bodyText = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+ok(bodyText === 'SunnyvaleTownBuilder600',
+  'only text is the tab title and the starting balance');
 for (const f of ['js/data.js', 'js/assets.js', 'js/art.js', 'js/game.js',
                  'js/sprite-data-market.js', 'css/style.css', 'ASSETS.md'])
   ok(fs.existsSync(path.join(root, f)), 'dormant file kept: ' + f);
+
+const mapCss = fs.readFileSync(path.join(root, 'css/map.css'), 'utf8');
+ok(/#money\{[^}]*position:fixed/.test(mapCss) &&
+   /safe-area-inset-top/.test(mapCss) && /safe-area-inset-left/.test(mapCss),
+  'money pill is fixed top-left, safe-area aware');
+ok(/#money\{[^}]*pointer-events:none/.test(mapCss),
+  'money pill never blocks map dragging (pointer-events:none)');
 
 /* ---- every file stays upload-sized ---- */
 (function walk(dir) {
@@ -52,9 +65,18 @@ let imgInstance = null;
 class FakeImage {
   constructor() { imgInstance = this; this.naturalWidth = 1600; this.naturalHeight = 800; }
 }
+const moneyEls = {};
+for (const id of ['money', 'money-amount', 'money-coin'])
+  moneyEls[id] = { textContent: '', src: '', attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; } };
+const storage = new Map();
 const sandbox = {
   console, Map, Math, JSON,
-  document: { getElementById: () => canvas },
+  localStorage: {
+    getItem: k => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+  },
+  document: { getElementById: id => (id === 'map' ? canvas : moneyEls[id]) },
   Image: FakeImage,
   performance: { now: () => fakeNow },
   requestAnimationFrame: fn => { rafQueue.push(fn); return rafQueue.length; },
@@ -78,6 +100,59 @@ ok(webp.slice(0, 4).toString() === 'RIFF' && webp.slice(8, 12).toString() === 'W
   'ground data decodes to a real WebP (' + webp.length + 'B)');
 imgInstance.onload();
 ok(M.ready(), 'map ready after image load');
+
+/* ---- Stage 2: money pill ---- */
+const TM = sandbox.TownMoney;
+ok(!!TM, 'money.js boots without errors');
+ok(TM.balance() === 600 && moneyEls['money-amount'].textContent === '600',
+  'starting balance shows 600');
+ok(storage.get(TM.key) === '600',
+  'starting balance persisted to localStorage (' + TM.key + ')');
+ok(moneyEls.money.attrs['aria-label'] === 'Money: 600', 'pill aria-label reads the balance');
+ok(moneyEls['money-coin'].src.startsWith('data:image/webp;base64,UklGR'),
+  'coin icon handed to the pill as WebP data URI');
+const coinWebp = Buffer.from(moneyEls['money-coin'].src.split(',')[1], 'base64');
+ok(coinWebp.slice(0, 4).toString() === 'RIFF' &&
+   coinWebp.slice(8, 12).toString() === 'WEBP' &&
+   coinWebp.slice(12, 16).toString() === 'VP8X' &&
+   coinWebp.readUIntLE(24, 3) + 1 === 128 && coinWebp.readUIntLE(27, 3) + 1 === 128,
+  'coin sprite decodes to a 128x128 WebP (' + coinWebp.length + 'B)');
+ok(fs.statSync(path.join(root, 'js/sprite-data-coin.js')).size < 95000,
+  'sprite-data-coin.js < 95KB (' +
+  fs.statSync(path.join(root, 'js/sprite-data-coin.js')).size + 'B)');
+ok(TM.format(600) === '600' && TM.format(1250) === '1,250' &&
+   TM.format(1234567) === '1,234,567', 'amounts format with commas');
+TM.set(1250);
+ok(moneyEls['money-amount'].textContent === '1,250' && storage.get(TM.key) === '1250',
+  'set(1250) updates the pill and persists');
+ok(TM.add(-2000) === 0 && moneyEls['money-amount'].textContent === '0',
+  'balance never goes below zero');
+
+/* a fresh boot with the same storage keeps the saved balance;
+   corrupt or negative storage falls back to the 600 start */
+function bootMoney(store) {
+  const els = {};
+  for (const id of ['money', 'money-amount', 'money-coin'])
+    els[id] = { textContent: '', src: '', attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; } };
+  const sb = { console, document: { getElementById: id => els[id] },
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null),
+                    setItem: (k, v) => store.set(k, String(v)) } };
+  sb.window = sb; vm.createContext(sb);
+  for (const f of ['js/sprite-data-coin.js', 'js/money.js'])
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), sb, { filename: f });
+  return { sb, els };
+}
+storage.set(TM.key, '4321');
+let reboot = bootMoney(storage);
+ok(reboot.sb.TownMoney.balance() === 4321 &&
+   reboot.els['money-amount'].textContent === '4,321',
+  'saved balance survives a reload (4,321, not reset to 600)');
+for (const bad of ['banana', '-50', '']) {
+  const store = new Map([[TM.key, bad]]);
+  ok(bootMoney(store).sb.TownMoney.balance() === 600,
+    'corrupt stored balance ' + JSON.stringify(bad) + ' falls back to 600');
+}
 
 function lastDraw() { return draws[draws.length - 1]; }
 function srcInBounds(d) {
@@ -180,5 +255,5 @@ d = lastDraw();
 ok(cam.z <= M.maxZoom() && d[7] === 844 && d[8] === 390 && srcInBounds(d),
   'landscape resize: map fills 844x390, view bounded');
 
-console.log(fails ? '\n' + fails + ' FAILURES' : '\nAll Stage 1 map checks passed.');
+console.log(fails ? '\n' + fails + ' FAILURES' : '\nAll Stage 1+2 map/money checks passed.');
 process.exit(fails ? 1 : 0);
