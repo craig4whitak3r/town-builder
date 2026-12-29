@@ -29,7 +29,24 @@ let onSpriteLoad=null;
       img.src=info.file;
     }
 })();
-const sprite=(group,key)=>sprites[group][key]||null;
+/* Building artwork Craig has already supplied, embedded as base64 WebP in
+   js/sprite-data-<key>.js (text-only upload, each file <100KB) — currently
+   the Market. A supplied assets/buildings/<key>.png still overrides the
+   embedded copy: sprite() checks the file first, and the file's onload
+   redraws over the embedded art if it arrives later. */
+const embeddedSprites={buildings:{}};
+(function loadEmbeddedSprites(){
+  const data=globalThis.SPRITE_DATA;
+  if(typeof Image==='undefined'||!data)return;
+  for(const[key,b64]of Object.entries(data)){
+    const img=new Image();
+    img.onload=()=>{embeddedSprites.buildings[key]=img;if(onSpriteLoad)onSpriteLoad('buildings',key);};
+    img.onerror=()=>{}; /* built-in vector art stays */
+    img.src='data:image/webp;base64,'+b64;
+  }
+})();
+const sprite=(group,key)=>sprites[group][key]||
+  (embeddedSprites[group]||{})[key]||null;
 /* Craig's painted map, embedded as base64 WebP split across
    js/ground-data-*.js (text-only upload, each file <100KB). A supplied
    assets/terrain/ground.png still overrides it. */
