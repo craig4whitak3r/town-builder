@@ -1,23 +1,16 @@
 'use strict';
 /* Sunnyvale Town Builder — game data. Every timer is <= 300 seconds. */
-/* The world is bigger than Craig's painting now (js/ground-data-*.js):
-   his cleaner painted map (2600x1300 — river + waterfall top-left, wide
-   open grass, beach and sea bottom-right, snowy corner bottom-left)
-   sits in the middle at 800,450, with matching meadows, forest edges,
-   coast/sea, river and snow painted around it in a 4200x2200 world.
-   Zone and blocked polygons below are traced in painting coordinates
-   and offset by PAINTING at load, so their shape is unchanged; saves
-   from the painting-only map (map:2) migrate by adding the offset
-   (see js/game.js). The surrounding land is future expansion scenery:
-   locked in MAP_BLOCKED for now, named in FUTURE_ZONES. */
-const WORLD = { w: 4200, h: 2200 };
-const PAINTING = { x: 800, y: 450, w: 2600, h: 1300 };
-const offsetPoly = poly => poly.map(([x, y]) => [x + PAINTING.x, y + PAINTING.y]);
+/* The world matches Craig's cleaner painted map (js/ground-data-*.js):
+   2:1, with the river + waterfall top-left, wide open grass through the
+   middle and right, beach and sea bottom-right, and a snowy corner
+   bottom-left. The cleaner artwork has no tree clusters — only a few
+   rock groups around the edges. */
+const WORLD = { w: 2600, h: 1300 };
 /* Unlockable land, as polygons traced over the open grass in the artwork.
    Start area first; expansions bought with coins. Zone ids are unchanged
    from the old map so existing saves keep the land they bought. With the
    cleaner artwork the zones run right up to the river, snow and beach. */
-const ZONES_PAINTING = [
+const ZONES = [
   { id:'home',  name:'Sunnyvale',    cost:0,    label:[930,520],
     poly:[[850,0],[1600,0],[1600,940],[180,940],[90,760],[60,580],
           [120,500],[220,430],[300,360],[340,290],[330,220],[430,185],
@@ -33,23 +26,11 @@ const ZONES_PAINTING = [
           [2180,860],[2080,900],[2020,980],[1900,1030],[1750,1065],
           [1600,1080]] },
 ];
-const ZONES = ZONES_PAINTING.map(z => ({ ...z,
-  label: [z.label[0] + PAINTING.x, z.label[1] + PAINTING.y],
-  poly: offsetPoly(z.poly) }));
-/* Future expansion land in the painted surround — scenery for now, not
-   purchasable and not in ZONES. When a later stage opens one, move it
-   into ZONES (with a cost) and drop the matching locked frame below. */
-const FUTURE_ZONES = [
-  { id:'north', name:'North Meadow', poly:[[800,0],[3400,0],[3400,450],[800,450]] },
-  { id:'west',  name:'West Woods',   poly:[[0,0],[800,0],[800,1750],[0,1750]] },
-  { id:'east2', name:'East Coast',   poly:[[3400,0],[4200,0],[4200,1750],[3400,1750]] },
-  { id:'south2',name:'South Meadow', poly:[[0,1750],[4200,1750],[4200,2200],[0,2200]] },
-];
 /* Painted scenery nothing can be built on: the river, beach/sea, snow,
    and the rock groups around the edges. Polygons are approximate, traced
    from the cleaner artwork in world units. The small flower patches and
    dry-grass spots in the open grass are deliberately not blocked. */
-const MAP_BLOCKED_PAINTING = [
+const MAP_BLOCKED = [
   { why:'Too wet there', poly:[[650,0],[830,0],[720,70],[640,140],[520,175],
       [380,190],[315,240],[340,300],[270,365],[160,425],[100,505],[0,515],
       [0,395],[90,355],[190,295],[235,235],[210,185],[260,135],[420,125],
@@ -71,8 +52,6 @@ const MAP_BLOCKED_PAINTING = [
   { why:'Rocks in the way', poly:[[2470,675],[2600,675],[2600,740],
       [2470,740]] }, /* beach-edge rocks */
 ];
-const MAP_BLOCKED = MAP_BLOCKED_PAINTING.map(b => ({ ...b, poly: offsetPoly(b.poly) }))
-  .concat(FUTURE_ZONES.map(z => ({ why: 'Locked land', poly: z.poly })));
 function pointInPoly(poly,x,y){
   let inside=false;
   for(let i=0,j=poly.length-1;i<poly.length;j=i++){
@@ -163,5 +142,5 @@ function placementBlock(type,x,y){
   }
   return null;
 }
-if (typeof module !== 'undefined') module.exports = {WORLD,PAINTING,ZONES,FUTURE_ZONES,MAP_BLOCKED,ITEMS,CROPS,CATALOG,RECIPES,GOALS,CATS,
+if (typeof module !== 'undefined') module.exports = {WORLD,ZONES,MAP_BLOCKED,ITEMS,CROPS,CATALOG,RECIPES,GOALS,CATS,
   pointInPoly,zoneAtPoint,blockedAt,footprintPoints,placementBlock};
