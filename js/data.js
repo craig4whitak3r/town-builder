@@ -1,44 +1,56 @@
 'use strict';
 /* Sunnyvale Town Builder — game data. Every timer is <= 300 seconds. */
-/* The world matches Craig's painted map (js/ground-data-*.js): 2:1, with the
-   river + waterfall top-left, open grass through the middle, beach and sea
-   bottom-right, and a snowy corner bottom-left. */
+/* The world matches Craig's cleaner painted map (js/ground-data-*.js):
+   2:1, with the river + waterfall top-left, wide open grass through the
+   middle and right, beach and sea bottom-right, and a snowy corner
+   bottom-left. The cleaner artwork has no tree clusters — only a few
+   rock groups around the edges. */
 const WORLD = { w: 2600, h: 1300 };
 /* Unlockable land, as polygons traced over the open grass in the artwork.
    Start area first; expansions bought with coins. Zone ids are unchanged
-   from the old map so existing saves keep the land they bought. */
+   from the old map so existing saves keep the land they bought. With the
+   cleaner artwork the zones run right up to the river, snow and beach. */
 const ZONES = [
   { id:'home',  name:'Sunnyvale',    cost:0,    label:[930,520],
-    poly:[[260,80],[1600,80],[1600,940],[300,940],[210,720],[230,480]] },
+    poly:[[850,0],[1600,0],[1600,940],[180,940],[90,760],[60,580],
+          [120,500],[220,430],[300,360],[340,290],[330,220],[430,185],
+          [620,140],[720,70]] },
   { id:'east',  name:'East Meadow',  cost:900,  label:[1990,430],
-    poly:[[1600,80],[2380,80],[2380,700],[1600,700]] },
+    poly:[[1600,0],[2600,0],[2600,700],[1600,700]] },
   { id:'south', name:'South Meadow', cost:1400, label:[1010,1065],
-    poly:[[300,940],[1600,940],[1520,1050],[1180,1220],[760,1220],[560,1080],[420,990]] },
+    poly:[[180,940],[1600,940],[1600,1080],[1480,1120],[1380,1180],
+          [1200,1240],[1080,1300],[580,1300],[540,1240],[470,1180],
+          [380,1130],[300,1080],[230,1060],[170,1010],[110,1000]] },
   { id:'lake',  name:'Seaside',      cost:2200, label:[2000,835],
-    poly:[[1600,700],[2380,700],[2480,800],[2150,900],[1820,980],[1600,1010]] },
+    poly:[[1600,700],[2600,700],[2600,735],[2450,770],[2300,830],
+          [2180,860],[2080,900],[2020,980],[1900,1030],[1750,1065],
+          [1600,1080]] },
 ];
-/* Painted scenery nothing can be built on: river, sea/beach, snow, and the
-   dense tree/rock clusters around the edges. Polygons are approximate,
-   traced from the artwork in world units. Small bushes and flower patches
-   in the open grass are deliberately not blocked. */
+/* Painted scenery nothing can be built on: the river, beach/sea, snow,
+   and the rock groups around the edges. Polygons are approximate, traced
+   from the cleaner artwork in world units. The small flower patches and
+   dry-grass spots in the open grass are deliberately not blocked. */
 const MAP_BLOCKED = [
-  { why:'Too wet there', poly:[[0,0],[791,0],[677,81],[569,168],[447,238],[325,303],[203,379],[95,466],[0,528]] }, /* river + waterfall */
-  { why:'On the beach',  poly:[[1056,1300],[1273,1213],[1503,1143],[1747,1070],[2018,1008],[2261,915],[2492,845],[2600,813],[2600,1300]] }, /* sand + sea */
-  { why:'Too snowy there', poly:[[0,905],[190,950],[330,1040],[460,1140],[590,1300],[0,1300]] }, /* snowy corner */
-  { why:'Too snowy there', poly:[[569,1178],[799,1178],[799,1300],[569,1300]] }, /* snowy pines */
-  { why:'Trees in the way', poly:[[420,200],[650,200],[650,340],[520,350],[430,300]] }, /* river-bend trees */
-  { why:'Trees in the way', poly:[[772,0],[989,0],[989,140],[850,165],[772,110]] }, /* top trees */
-  { why:'Trees in the way', poly:[[1408,0],[1557,0],[1557,95],[1408,95]] }, /* top rocks */
-  { why:'Trees in the way', poly:[[1557,162],[1774,162],[1774,303],[1600,320],[1557,250]] }, /* lone cluster */
-  { why:'Trees in the way', poly:[[1666,0],[2397,0],[2397,200],[2250,270],[2050,230],[1850,260],[1700,180]] }, /* top-right forest */
-  { why:'Trees in the way', poly:[[2505,40],[2600,20],[2600,220],[2520,200]] }, /* far top-right tree */
-  { why:'Trees in the way', poly:[[0,465],[340,465],[340,620],[0,620]] }, /* left trees */
-  { why:'Trees in the way', poly:[[0,772],[135,772],[135,948],[0,948]] }, /* left pine */
-  { why:'Trees in the way', poly:[[2316,311],[2600,311],[2600,555],[2420,520],[2316,430]] }, /* right trees */
-  { why:'Trees in the way', poly:[[2234,555],[2600,555],[2600,826],[2450,800],[2234,700]] }, /* right-mid trees + palms */
-  { why:'Trees in the way', poly:[[2072,826],[2234,826],[2234,962],[2072,962]] }, /* beach palms */
-  { why:'Trees in the way', poly:[[1770,950],[1940,950],[1940,1080],[1770,1080]] }, /* beach palms */
-  { why:'Trees in the way', poly:[[1273,1056],[1422,1056],[1422,1246],[1273,1246]] }, /* pine by the beach */
+  { why:'Too wet there', poly:[[650,0],[830,0],[720,70],[640,140],[520,175],
+      [380,190],[315,240],[340,300],[270,365],[160,425],[100,505],[0,515],
+      [0,395],[90,355],[190,295],[235,235],[210,185],[260,135],[420,125],
+      [560,75]] }, /* river channel */
+  { why:'Rocks in the way', poly:[[0,0],[380,0],[390,70],[340,110],[370,150],
+      [300,165],[250,130],[220,190],[130,210],[90,170],[0,190]] }, /* waterfall rocks */
+  { why:'On the beach',  poly:[[1080,1300],[1200,1240],[1380,1180],[1480,1120],
+      [1600,1080],[1750,1065],[1900,1030],[2020,980],[2080,900],[2180,860],
+      [2300,830],[2450,770],[2600,735],[2600,1300]] }, /* sand + sea */
+  { why:'Too snowy there', poly:[[0,930],[70,930],[110,1000],[170,1010],
+      [230,1060],[300,1080],[380,1130],[470,1180],[540,1240],[580,1300],
+      [0,1300]] }, /* snowy corner */
+  { why:'Rocks in the way', poly:[[760,0],[920,0],[920,45],[760,45]] }, /* top rocks */
+  { why:'Rocks in the way', poly:[[2080,0],[2500,0],[2500,90],[2420,140],
+      [2320,125],[2240,145],[2160,90],[2080,60]] }, /* top-right rocks */
+  { why:'Rocks in the way', poly:[[2490,150],[2600,140],[2600,220],
+      [2520,215]] }, /* far top-right rock */
+  { why:'Rocks in the way', poly:[[0,485],[95,485],[110,540],[0,565]] }, /* river-mouth rocks */
+  { why:'Rocks in the way', poly:[[2470,675],[2600,675],[2600,740],
+      [2470,740]] }, /* beach-edge rocks */
 ];
 function pointInPoly(poly,x,y){
   let inside=false;
@@ -54,7 +66,7 @@ function blockedAt(x,y){
   return null;
 }
 /* Footprint sample points: centre plus inset corners/edges, so a building
-   cannot straddle the river, beach, snow or a tree cluster. */
+   cannot straddle the river, beach, snow or a rock group. */
 function footprintPoints(d,x,y){
   const pts=[[x,y]];
   for(const fx of[-.38,0,.38])for(const fy of[-.32,.32])
