@@ -50,6 +50,17 @@ automatically (using your item art when you supply it). Animal buildings
 (`coop`, `cowshed`, `sheeppen`) should include the animals and fencing in
 the one image.
 
+**Market is already built in:** the blue shop with the red-and-white
+awning is embedded in the game as `js/sprite-data-market.js` (base64
+WebP, so it uploads as text) and shows automatically. Dropping your own
+`assets/buildings/market.png` in still overrides it, same as any other
+building.
+
+**Sending new building artwork:** a transparent background is best, or
+plain white, with the building filling the frame. Please avoid the
+rounded-square app-icon background — it has to be keyed out by hand and
+the edges never come out quite as clean.
+
 ## Items — `assets/items/`
 
 Used in the barn, orders, recipes and the ready-bubbles over buildings.
